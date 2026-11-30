@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Association Rule Learning - A Beginner-Friendly Guide with Real Retail Data</title>
+<meta name="description" content="Learn Association Rule Learning: support, confidence, lift, Apriori, FP-Growth and ECLAT, with worked examples, Python code and eight graphs from the UCI Online Retail dataset.">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, svg: { fontCache: 'global' } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<script defer src="assets/data/results_summary.js"></script>
+<script defer src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="inner">
+    <a class="brand" href="#home">Association Rule Learning</a>
+    <nav aria-label="Main navigation">
+      <ul>
+        <li><a href="#home">Home</a></li>
+        <li><a href="#concepts">Concepts</a></li>
+        <li><a href="#mathematics">Mathematics</a></li>
+        <li><a href="#graphs">Graphs</a></li>
+        <li><a href="#python">Python Implementation</a></li>
+        <li><a href="#resources">Resources</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div id="progress" aria-hidden="true"></div>
+</header>
+
+<section class="hero" id="home">
+  <div class="inner">
+    <h1>Association Rule Learning, from intuition to Python</h1>
+    <p class="lead">How do shops discover that some products tend to be bought together? This guide teaches support, confidence, lift, Apriori, FP-Growth and ECLAT with hand-worked examples, reproducible code, and eight graphs computed from a real online-retail dataset.</p>
+    <p>
+      <a class="btn" href="https://archive.ics.uci.edu/static/public/352/online+retail.zip" rel="noopener">Download Dataset (UCI, zip)</a>
+      <a class="btn secondary" href="#ch1">Start reading</a>
+      <a class="btn secondary" href="#graphs">Jump to the graphs</a>
+    </p>
+    <div class="badges"><span class="badge">13 chapters</span><span class="badge">8 data-based graphs</span><span class="badge">UCI Online Retail dataset</span><span class="badge">Python · mlxtend</span></div>
+    <p style="font-size:.9rem;color:var(--ink-2);margin-top:1rem">Dataset page: <a href="https://archive.ics.uci.edu/dataset/352/online+retail" rel="noopener">archive.ics.uci.edu/dataset/352/online+retail</a> (CC BY 4.0). Throughout this guide, <span class="illustrative">illustrative</span> numbers come from a tiny made-up basket table, while <span class="actual">actual</span> numbers are computed from the real dataset by the included Python code.</p>
+  </div>
+</section>
+
+<div class="layout" id="concepts">
+<aside class="toc" id="toc" aria-label="Table of contents">
+  <h2>Contents</h2>
+  <button class="btn secondary toc-toggle" id="toc-toggle" type="button" aria-controls="toc-list" aria-expanded="true">Show / hide contents</button>
+  <ol id="toc-list"></ol>
+</aside>
+
+<main id="main">
+<article>
+
+<!-- ====================== CHAPTER 1 ====================== -->
+<section class="chapter" id="ch1">
+<span class="chap-num">Chapter 1</span>
+<h2>Introduction to Association Rule Learning</h2>
+<div class="prose">
+<p><strong>Association Rule Learning</strong> looks through many "baskets" of items and finds <em>if-then patterns</em> in what appears together. It is a form of <strong>unsupervised</strong> pattern discovery: nobody tells the algorithm which patterns to find, and there is no target label to predict. It simply reports combinations that occur often enough, and relationships that are stronger than chance would suggest.</p>
+
+<h3>A supermarket story first</h3>
+<p>Imagine a small shop recording each customer's receipt. After a few weeks the owner notices that many receipts containing bread and butter also contain milk. We can write this observation as a rule:</p>
+<p style="text-align:center;font-size:1.25rem"><code>{Bread, Butter} → {Milk}</code></p>
+<p>The left side is the <em>antecedent</em> and the right side is the <em>consequent</em>. The rule describes an <strong>association</strong>: baskets with bread and butter often also have milk.</p>
+<div class="box warning"><span class="tag">Warning - association is not causation</span>
+<p>This rule does <em>not</em> prove that buying bread and butter <em>causes</em> a customer to buy milk. Perhaps everyone buys milk on the same weekly shop, or the shop's layout puts them next to each other. Association rules describe co-occurrence in recorded data, nothing more.</p></div>
+
+<h3>Key vocabulary</h3>
+<div class="box definition"><span class="tag">Definitions</span>
+<ul>
+<li><strong>Item</strong> - a single product (e.g. Bread).</li>
+<li><strong>Itemset</strong> - a set of one or more items (e.g. {Bread, Milk}). Order does not matter.</li>
+<li><strong>Transaction</strong> (basket) - the set of items bought together in one purchase, such as one invoice.</li>
+<li><strong>Association rule</strong> - an implication A → B where A and B are disjoint itemsets.</li>
+<li><strong>Market basket analysis</strong> - applying association rules to retail transactions to see which products are bought together.</li>
+</ul></div>
+
+<h3>How businesses use it</h3>
+<p>Retailers use the patterns for product recommendations ("customers who bought this also bought..."), shelf and website layout, bundles and promotions. Outside retail, the same idea appears in web clickstreams, medical co-occurrence studies and fraud investigation (Chapter 11).</p>
+
+<h3>Advantages and limitations</h3>
+<div class="table-wrap"><table><thead><tr><th>Advantages</th><th>Limitations</th></tr></thead><tbody><tr>
+<td><ul><li>Needs no labels (unsupervised)</li><li>Rules are easy to read: "if A then B"</li><li>Works on huge transaction logs</li><li>Reveals unexpected combinations</li></ul></td>
+<td><ul><li>Can produce thousands of rules, many trivial or redundant</li><li>Thresholds (support, confidence) strongly shape the output</li><li>Rare but important items are easy to miss</li><li>Shows association, never causation</li><li>Can be computationally heavy with many items</li></ul></td></tr></tbody></table></div>
+
+<h3>How it differs from other machine-learning tasks</h3>
+<div class="table-wrap"><table><thead><tr><th>Task</th><th>Goal</th><th>Needs labels?</th><th>Output</th></tr></thead><tbody>
+<tr><td>Association rules</td><td>Find items that occur together</td><td>No</td><td>Rules such as A → B</td></tr>
+<tr><td>Classification</td><td>Predict a category</td><td>Yes</td><td>A class label</td></tr>
+<tr><td>Regression</td><td>Predict a number</td><td>Yes</td><td>A numeric value</td></tr>
+<tr><td>Clustering</td><td>Group similar objects</td><td>No</td><td>Cluster assignments</td></tr>
+</tbody></table></div>
+<div class="box takeaway"><span class="tag">Takeaway</span><p>Association rule learning answers "<em>what tends to occur together?</em>", not "<em>what will this customer do?</em>" and certainly not "<em>why?</em>".</p></div>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 2 ====================== -->
+<section class="chapter" id="ch2">
+<span class="chap-num">Chapter 2</span>
+<h2>Transaction Data and Market Basket Analysis</h2>
+<div class="prose">
+<p>Raw retail data is usually stored as one row per <em>line item</em>: an invoice number, a product, a quantity. A single invoice with five products therefore occupies five rows. To mine rules we must first regroup those rows into baskets.</p>
+
+<h3>Transaction IDs, item IDs and the transaction-item table</h3>
+<p>A <strong>transaction ID</strong> identifies the basket (in the retail dataset: <code>InvoiceNo</code>). An <strong>item ID</strong> identifies the product (<code>StockCode</code>). A <strong>transaction-item table</strong> lists one row per (transaction, item) pair.</p>
+
+<div class="box example"><span class="tag">Example - <span class="illustrative">illustrative toy data, not from the UCI dataset</span></span>
+<p>We will reuse these eight made-up transactions in Chapters 3 to 8 so every calculation can be checked by hand.</p></div>
+<div class="table-wrap"><table>
+<caption>Toy transaction list (illustrative)</caption>
+<thead><tr><th>Transaction</th><th>Items bought</th></tr></thead><tbody>
+<tr><td>T1</td><td>Bread, Butter, Milk</td></tr>
+<tr><td>T2</td><td>Bread, Butter</td></tr>
+<tr><td>T3</td><td>Bread, Milk, Eggs</td></tr>
+<tr><td>T4</td><td>Butter, Milk</td></tr>
+<tr><td>T5</td><td>Bread, Butter, Milk, Eggs</td></tr>
+<tr><td>T6</td><td>Milk, Eggs</td></tr>
+<tr><td>T7</td><td>Bread, Butter, Eggs</td></tr>
+<tr><td>T8</td><td>Bread, Milk</td></tr>
+</tbody></table></div>
+
+<h3>Basket representation and one-hot encoding</h3>
+<p>Most algorithms want a <strong>binary basket matrix</strong>: one row per transaction, one column per product, and 1 (True) if the product appears in that transaction, 0 (False) otherwise. Creating these indicator columns is called <strong>one-hot encoding</strong>.</p>
+<div class="table-wrap"><table>
+<caption>Binary basket matrix for the toy data (illustrative)</caption>
+<thead><tr><th>Transaction</th><th class="c">Bread</th><th class="c">Butter</th><th class="c">Milk</th><th class="c">Eggs</th></tr></thead><tbody>
+<tr><td>T1</td><td class="c">1</td><td class="c">1</td><td class="c">1</td><td class="c">0</td></tr>
+<tr><td>T2</td><td class="c">1</td><td class="c">1</td><td class="c">0</td><td class="c">0</td></tr>
+<tr><td>T3</td><td class="c">1</td><td class="c">0</td><td class="c">1</td><td class="c">1</td></tr>
+<tr><td>T4</td><td class="c">0</td><td class="c">1</td><td class="c">1</td><td class="c">0</td></tr>
+<tr><td>T5</td><td class="c">1</td><td class="c">1</td><td class="c">1</td><td class="c">1</td></tr>
+<tr><td>T6</td><td class="c">0</td><td class="c">0</td><td class="c">1</td><td class="c">1</td></tr>
+<tr><td>T7</td><td class="c">1</td><td class="c">1</td><td class="c">0</td><td class="c">1</td></tr>
+<tr><td>T8</td><td class="c">1</td><td class="c">0</td><td class="c">1</td><td class="c">0</td></tr>
+<tr><th>Column total</th><th class="c">6</th><th class="c">5</th><th class="c">6</th><th class="c">4</th></tr>
+</tbody></table></div>
+
+<h3>Binary versus quantity-based baskets</h3>
+<p>Raw data also records <em>quantity</em>. If one invoice contains Bread with quantity 3, the quantity matrix stores 3 but the binary matrix stores 1. Support, confidence and lift are defined on <strong>presence</strong> ("is the item in the basket?"), so the binary form is what Apriori and FP-Growth expect. Quantity-based representations answer different questions (such as total volume) and need different methods.</p>
+
+<h3>Duplicates inside one invoice</h3>
+<p>The same product can appear on several rows of one invoice (for example, added to the order twice). For rule mining it still counts <strong>once</strong>: remove duplicate (invoice, product) pairs before counting. Otherwise support would be inflated.</p>
+
+<h3>Why grouping by transaction matters</h3>
+<div class="box warning"><span class="tag">Common mistake</span><p>If you treat each <em>row</em> as a transaction, every "basket" has exactly one item and no co-occurrence can ever be observed. Always group rows by the invoice (transaction) identifier first.</p></div>
+
+<h3>Cleaning and preprocessing for the real dataset</h3>
+<p>The UCI Online Retail data contains real-world messiness. Our code applies these documented rules, in order, and logs how many rows each step removes:</p>
+<ol>
+<li><strong>Missing identifiers.</strong> Rows without an <code>InvoiceNo</code> or <code>StockCode</code> cannot be assigned to a basket or an item, so they are dropped. Missing <code>CustomerID</code> does <em>not</em> matter, because baskets are invoices; those rows are kept.</li>
+<li><strong>Cancelled invoices.</strong> In this dataset, invoice numbers beginning with "C" are cancellations. They are excluded from the main purchase analysis.</li>
+<li><strong>Non-positive quantities</strong> (returns, write-offs, adjustments) are excluded.</li>
+<li><strong>Non-positive unit prices</strong> (manual stock adjustments rather than sales) are excluded.</li>
+<li><strong>Non-product codes</strong> (postage, manual entries, bank charges, fees) are excluded by keeping only stock codes that begin with a five-digit product number.</li>
+<li><strong>Duplicates</strong> of (invoice, product) are collapsed so each product counts once per invoice.</li>
+</ol>
+<div class="box warning"><span class="tag">Why returns and cancellations need special treatment</span><p>A cancelled or returned line is the reverse of a purchase. Mixing them into purchase baskets would create baskets that never happened. Whether to analyse returns separately, or net them off, is a business decision that should be stated explicitly. This guide excludes them from the main analysis.</p></div>
+<div class="box formula"><span class="tag">Documented subset used for the real graphs</span>
+<p>Mining every product from the full dataset is expensive (thousands of columns). The graphs therefore use a <strong>documented subset</strong>: by default, <strong>United Kingdom</strong> invoices only, the <strong>100 products</strong> that appear in the most invoices, and only invoices that still contain <strong>at least 2</strong> of those products. These choices change the denominator and exclude rare items, so the results describe this subset, <em>not</em> the whole retailer. All settings are editable at the top of <code>association_rules_pipeline.py</code> or by command-line flags.</p>
+<p id="live-facts-note" style="font-size:.9rem">The exact counts for your run appear here after you run <code>python generate_graphs.py</code>.</p>
+<div class="table-wrap"><table class="live-facts"><tbody id="live-facts"></tbody></table></div></div>
+<p><a class="btn" href="https://archive.ics.uci.edu/static/public/352/online+retail.zip" rel="noopener">Download Dataset (UCI, zip)</a></p>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 3 ====================== -->
+<section class="chapter" id="ch3">
+<span class="chap-num" id="mathematics">Chapter 3</span>
+<h2>Mathematical Foundations of Association Rules</h2>
+<div class="prose">
+<p>Let \(N\) be the number of transactions, and let \(A\) and \(B\) be disjoint itemsets. We will explain each measure, then compute all five on the toy data from Chapter 2 (<span class="illustrative">illustrative</span>, \(N=8\)).</p>
+<p><button class="btn secondary" id="toggle-details" type="button">Expand all advanced details</button></p>
+
+<h3>Support</h3>
+<div class="box formula"><span class="tag">Formula</span>
+\[ Support(A)=\frac{\text{Transactions containing }A}{N} \qquad Support(A\cup B)=\frac{\text{Transactions containing both }A\text{ and }B}{N} \]</div>
+<p>Support is the share of all transactions in which an itemset appears. The <strong>support count</strong> is the raw number (e.g. 6 transactions); the <strong>relative support</strong> divides by \(N\) (6/8 = 0.75). Algorithms use a minimum support threshold so that only itemsets seen often enough are kept.</p>
+
+<h3>Confidence</h3>
+<div class="box formula"><span class="tag">Formula</span>
+\[ Confidence(A\rightarrow B)=\frac{Support(A\cup B)}{Support(A)} \]</div>
+<p>Confidence is a <strong>conditional proportion</strong>: among transactions that contain \(A\), the fraction that also contain \(B\). It is an observed frequency in this data, not a causal probability, and it depends on direction: \(A\rightarrow B\) and \(B\rightarrow A\) generally have different confidences.</p>
+
+<h3>Lift</h3>
+<div class="box formula"><span class="tag">Formula</span>
+\[ Lift(A\rightarrow B)=\frac{Confidence(A\rightarrow B)}{Support(B)} \]</div>
+<p>Lift compares how often \(B\) appears given \(A\) with how often \(B\) appears overall.</p>
+<ul>
+<li><strong>Lift &gt; 1</strong>: \(A\) and \(B\) co-occur more than expected under independence (positive association).</li>
+<li><strong>Lift = 1</strong>: no association beyond the observed marginal proportions.</li>
+<li><strong>Lift &lt; 1</strong>: they co-occur less than expected (negative association).</li>
+</ul>
+<p>These describe statistical association in the data, not cause and effect.</p>
+
+<h3>Leverage</h3>
+<div class="box formula"><span class="tag">Formula</span>
+\[ Leverage(A\rightarrow B)=Support(A\cup B)-Support(A)\,Support(B) \]</div>
+<p>Under independence we would <em>expect</em> \(A\) and \(B\) to appear together in a fraction \(Support(A)\,Support(B)\) of transactions. Leverage is the observed minus the expected share. Positive means more co-occurrence than expected, zero means independence, negative means less. Unlike lift (a ratio), leverage is an absolute difference, so it also reflects how many transactions are involved.</p>
+
+<h3>Conviction</h3>
+<div class="box formula"><span class="tag">Formula</span>
+\[ Conviction(A\rightarrow B)=\frac{1-Support(B)}{1-Confidence(A\rightarrow B)} \]</div>
+<p>Conviction compares how often the rule would be "wrong" (A present but B absent) if A and B were independent, with how often it is actually wrong. Values above 1 mean the rule is wrong less often than independence predicts; 1 means independence. If confidence equals 1 the denominator is 0 and conviction is <strong>infinite</strong> under this definition (the rule is never violated in the data).</p>
+
+<details class="math-detail"><summary>Advanced: why lift is symmetric but confidence is not</summary>
+<p>Because \(Lift(A\rightarrow B)=\dfrac{Support(A\cup B)}{Support(A)\,Support(B)}\), swapping \(A\) and \(B\) leaves it unchanged. Confidence divides by \(Support(A)\), so it changes with direction. Leverage is also symmetric; conviction is not.</p></details>
+<details class="math-detail"><summary>Advanced: lift and leverage written together</summary>
+<p>Lift = 1 exactly when leverage = 0, since \(Support(A\cup B)=Support(A)Support(B)\) in both cases. Lift &gt; 1 exactly when leverage &gt; 0.</p></details>
+
+<h3>Hand-calculated example (<span class="illustrative">illustrative toy data</span>)</h3>
+<p>From the toy table: \(N=8\); Bread appears in 6 transactions, Butter in 5, Milk in 6, Eggs in 4. Bread &amp; Butter appear together in 4 (T1, T2, T5, T7); Bread &amp; Milk in 4 (T1, T3, T5, T8).</p>
+<div class="table-wrap"><table>
+<caption>Five measures for three toy rules (illustrative; N = 8)</caption>
+<thead><tr><th>Measure</th><th>Bread → Butter</th><th>Bread → Milk</th><th>{Butter, Eggs} → Bread</th></tr></thead><tbody>
+<tr><td>Support of \(A\cup B\)</td><td>4/8 = 0.500</td><td>4/8 = 0.500</td><td>2/8 = 0.250</td></tr>
+<tr><td>Support(A)</td><td>6/8 = 0.750</td><td>6/8 = 0.750</td><td>2/8 = 0.250</td></tr>
+<tr><td>Support(B)</td><td>5/8 = 0.625</td><td>6/8 = 0.750</td><td>6/8 = 0.750</td></tr>
+<tr><td>Confidence</td><td>0.500/0.750 = 0.667</td><td>0.500/0.750 = 0.667</td><td>0.250/0.250 = 1.000</td></tr>
+<tr><td>Lift</td><td>0.667/0.625 = 1.067</td><td>0.667/0.750 = 0.889</td><td>1.000/0.750 = 1.333</td></tr>
+<tr><td>Leverage</td><td>0.500 − 0.750×0.625 = +0.031</td><td>0.500 − 0.750×0.750 = −0.063</td><td>0.250 − 0.250×0.750 = +0.063</td></tr>
+<tr><td>Conviction</td><td>(1−0.625)/(1−0.667) = 1.125</td><td>(1−0.750)/(1−0.667) = 0.750</td><td>(1−0.750)/0 = ∞</td></tr>
+</tbody></table></div>
+<p><strong>Reading it:</strong> Bread → Butter has lift just above 1 (a slight positive association). Bread → Milk has the same confidence (0.667) yet lift below 1: Milk is so common (75% of baskets) that Bread does not make it more likely, so the "67% confidence" is not impressive. {Butter, Eggs} → Bread has confidence 1 (every such basket had bread), but its support is only 2 transactions, a tiny basis for any conclusion.</p>
+<div class="box takeaway"><span class="tag">Takeaway</span><p>Confidence alone can mislead: compare it with how common the consequent is (lift), and always check support so you know how many transactions stand behind a number.</p></div>
+<p style="font-size:.9rem" class="illustrative">These toy values are not results from the UCI dataset. Real values appear in Chapter 10 and the graphs.</p>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 4 ====================== -->
+<section class="chapter" id="ch4">
+<span class="chap-num">Chapter 4</span>
+<h2>Frequent Itemsets</h2>
+<div class="prose">
+<p>An <strong>itemset</strong> is any set of items. A <em>single-item</em> itemset is {Bread}; a <em>two-item</em> itemset is {Bread, Milk}; larger ones follow the same pattern. Order does not matter: {Bread, Milk} and {Milk, Bread} are the <strong>same itemset</strong>. A rule, however, has direction: <code>Bread → Milk</code> and <code>Milk → Bread</code> are different rules built from that one itemset.</p>
+<div class="box definition"><span class="tag">Definition</span><p>An itemset is <strong>frequent</strong> if its support is at least the chosen <strong>minimum support</strong> (<code>min_support</code>).</p></div>
+
+<h3>Manual itemset support on the toy data (<span class="illustrative">illustrative</span>)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Itemset</th><th>Transactions</th><th class="c">Count</th><th class="c">Support (/8)</th></tr></thead><tbody>
+<tr><td>{Bread}</td><td>T1, T2, T3, T5, T7, T8</td><td class="c">6</td><td class="c">0.750</td></tr>
+<tr><td>{Butter}</td><td>T1, T2, T4, T5, T7</td><td class="c">5</td><td class="c">0.625</td></tr>
+<tr><td>{Milk}</td><td>T1, T3, T4, T5, T6, T8</td><td class="c">6</td><td class="c">0.750</td></tr>
+<tr><td>{Eggs}</td><td>T3, T5, T6, T7</td><td class="c">4</td><td class="c">0.500</td></tr>
+<tr><td>{Bread, Butter}</td><td>T1, T2, T5, T7</td><td class="c">4</td><td class="c">0.500</td></tr>
+<tr><td>{Bread, Milk}</td><td>T1, T3, T5, T8</td><td class="c">4</td><td class="c">0.500</td></tr>
+<tr><td>{Bread, Eggs}</td><td>T3, T5, T7</td><td class="c">3</td><td class="c">0.375</td></tr>
+<tr><td>{Butter, Milk}</td><td>T1, T4, T5</td><td class="c">3</td><td class="c">0.375</td></tr>
+<tr><td>{Butter, Eggs}</td><td>T5, T7</td><td class="c">2</td><td class="c">0.250</td></tr>
+<tr><td>{Milk, Eggs}</td><td>T3, T5, T6</td><td class="c">3</td><td class="c">0.375</td></tr>
+<tr><td>{Bread, Butter, Milk}</td><td>T1, T5</td><td class="c">2</td><td class="c">0.250</td></tr>
+<tr><td>{Bread, Butter, Eggs}</td><td>T5, T7</td><td class="c">2</td><td class="c">0.250</td></tr>
+<tr><td>{Bread, Milk, Eggs}</td><td>T3, T5</td><td class="c">2</td><td class="c">0.250</td></tr>
+<tr><td>{Butter, Milk, Eggs}</td><td>T5</td><td class="c">1</td><td class="c">0.125</td></tr>
+<tr><td>{Bread, Butter, Milk, Eggs}</td><td>T5</td><td class="c">1</td><td class="c">0.125</td></tr>
+</tbody></table></div>
+<p>With <code>min_support = 0.375</code> (a count of at least 3), the frequent itemsets are the four single items and five pairs: {Bread, Butter}, {Bread, Milk}, {Bread, Eggs}, {Butter, Milk}, {Milk, Eggs}. No triple reaches 3 transactions. We use exactly this result in Chapters 5 to 8.</p>
+<div class="box warning"><span class="tag">Frequent itemsets are not rules yet</span><p>A frequent itemset says "these items often appear together", but it has no direction and no conditional meaning. To get rules we split each itemset into an antecedent and a consequent and measure confidence for each direction (Chapter 8). The two directions can differ a lot: here {Bread, Eggs} gives Eggs → Bread with confidence 3/4 = 0.75, but Bread → Eggs with 3/6 = 0.50.</p></div>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 5 ====================== -->
+<section class="chapter" id="ch5">
+<span class="chap-num">Chapter 5</span>
+<h2>Apriori Algorithm</h2>
+<div class="prose">
+<p><strong>Apriori</strong> finds all frequent itemsets by building them level by level: first frequent single items, then pairs built from them, then triples, and so on. At each level it generates <em>candidate</em> itemsets, counts their support in one pass over the data, and keeps only those meeting <code>min_support</code>.</p>
+
+<div class="box definition"><span class="tag">The Apriori principle</span>
+<p><strong>Every subset of a frequent itemset must also be frequent.</strong> Equivalently, if an itemset is infrequent, every larger itemset containing it is infrequent too. This holds because adding items can only keep a transaction's match the same or remove it, so support never increases as an itemset grows.</p></div>
+<p>The principle lets Apriori <strong>prune</strong>: a candidate is discarded without counting if any of its subsets is not already known to be frequent.</p>
+
+<h3>Candidate versus frequent</h3>
+<p>A <strong>candidate</strong> itemset is one the algorithm proposes and still has to count. A <strong>frequent</strong> itemset is a candidate whose counted support passed the threshold. Candidates can fail.</p>
+
+<h3>Pseudocode</h3>
+<pre><code>L1 = { frequent 1-itemsets }                    # one scan of the data
+k = 2
+while L(k-1) is not empty:
+    Ck = join L(k-1) with itself               # candidate generation
+    Ck = { c in Ck : every (k-1)-subset of c is in L(k-1) }   # pruning
+    count support of each candidate in Ck      # one scan of the data
+    Lk = { c in Ck : support(c) >= min_support }
+    k = k + 1
+return union of all Lk</code></pre>
+
+<h3>Complete worked example (<span class="illustrative">illustrative toy data</span>, min support = 3/8 = 0.375)</h3>
+<p><strong>Step 1 - candidates C1 and frequent L1.</strong> Counts: Bread 6, Butter 5, Milk 6, Eggs 4. All are at least 3, so L1 = {Bread}, {Butter}, {Eggs}, {Milk}.</p>
+<p><strong>Step 2 - candidates C2.</strong> Combining the four frequent items gives 6 pairs; their counts (Chapter 4): Bread-Butter 4, Bread-Eggs 3, Bread-Milk 4, Butter-Eggs 2, Butter-Milk 3, Eggs-Milk 3. <strong>Butter-Eggs (2) fails</strong>, so L2 = five pairs.</p>
+<p><strong>Step 3 - candidates C3.</strong> Join pairs that share their first item (items in alphabetical order):</p>
+<ul>
+<li>{Bread, Butter} + {Bread, Eggs} → {Bread, Butter, Eggs}. Its subset {Butter, Eggs} is not in L2, so it is <strong>pruned without counting</strong>.</li>
+<li>{Bread, Butter} + {Bread, Milk} → {Bread, Butter, Milk}. All subsets are in L2, so it stays as a candidate; its count is 2, below 3, so it is <strong>not frequent</strong>.</li>
+<li>{Bread, Eggs} + {Bread, Milk} → {Bread, Eggs, Milk}. All subsets are in L2; count 2, <strong>not frequent</strong>.</li>
+</ul>
+<p>L3 is empty, so the algorithm stops. Result: 4 frequent single items and 5 frequent pairs (9 frequent itemsets). Pruning saved counting one candidate here; on large data the savings are far bigger.</p>
+
+<h3>Advantages and limitations</h3>
+<ul>
+<li><strong>Advantages:</strong> simple, well understood, easy to implement, and the pruning rule is guaranteed correct.</li>
+<li><strong>Limitations:</strong> it scans the data once per level and can generate a very large number of candidates. In dense data (many items per basket) or with a low <code>min_support</code>, the number of candidate pairs and triples can explode, making runtime and memory costly.</li>
+</ul>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 6 ====================== -->
+<section class="chapter" id="ch6">
+<span class="chap-num">Chapter 6</span>
+<h2>FP-Growth Algorithm</h2>
+<div class="prose">
+<p>Repeatedly generating and counting candidate itemsets is costly. <strong>FP-Growth</strong> (Frequent Pattern Growth) avoids Apriori-style candidate generation: it compresses the transactions into a compact tree, the <strong>FP-tree</strong>, then mines frequent patterns from that tree by recursion. It needs only two passes over the data to build the tree.</p>
+<h3>Building blocks</h3>
+<ul>
+<li><strong>FP-tree:</strong> a prefix tree where each node stores an item and a count. Transactions that share a starting sequence of items share a path, which compresses the data.</li>
+<li><strong>Header table:</strong> lists each frequent item with its total count and links to every node for that item in the tree.</li>
+<li><strong>Conditional pattern base:</strong> for one item, the set of prefix paths that lead to it, each with that node's count.</li>
+<li><strong>Conditional FP-tree:</strong> the tree built from an item's conditional pattern base (keeping only items that are still frequent). Mining it recursively yields all frequent itemsets ending in that item.</li>
+</ul>
+
+<h3>Small illustrative example (<span class="illustrative">toy data</span>, min count = 3)</h3>
+<p><strong>Pass 1</strong> counts items: Bread 6, Milk 6, Butter 5, Eggs 4 (all frequent). Order items in each transaction by descending count (ties alphabetical): Bread, Milk, Butter, Eggs. <strong>Pass 2</strong> inserts each reordered transaction into the tree:</p>
+<div class="table-wrap"><table><thead><tr><th>Transaction</th><th>Reordered</th></tr></thead><tbody>
+<tr><td>T1</td><td>Bread, Milk, Butter</td></tr><tr><td>T2</td><td>Bread, Butter</td></tr><tr><td>T3</td><td>Bread, Milk, Eggs</td></tr><tr><td>T4</td><td>Milk, Butter</td></tr>
+<tr><td>T5</td><td>Bread, Milk, Butter, Eggs</td></tr><tr><td>T6</td><td>Milk, Eggs</td></tr><tr><td>T7</td><td>Bread, Butter, Eggs</td></tr><tr><td>T8</td><td>Bread, Milk</td></tr></tbody></table></div>
+
+<div class="diagram">
+<svg viewBox="0 0 760 380" role="img" aria-labelledby="fpt-title fpt-desc">
+<title id="fpt-title">FP-tree for the toy transactions</title>
+<desc id="fpt-desc">Root has two branches. Bread:6 has children Milk:4 and Butter:2. Milk:4 has children Butter:2 (which has child Eggs:1) and Eggs:1. Butter:2 under Bread has child Eggs:1. Milk:2 under the root has children Butter:1 and Eggs:1.</desc>
+<g class="edge">
+<line x1="380" y1="44" x2="200" y2="93"/>
+<line x1="380" y1="44" x2="600" y2="93"/>
+<line x1="200" y1="121" x2="110" y2="173"/>
+<line x1="200" y1="121" x2="300" y2="173"/>
+<line x1="110" y1="201" x2="60" y2="253"/>
+<line x1="110" y1="201" x2="180" y2="253"/>
+<line x1="300" y1="201" x2="300" y2="253"/>
+<line x1="60" y1="281" x2="60" y2="333"/>
+<line x1="600" y1="121" x2="530" y2="173"/>
+<line x1="600" y1="121" x2="670" y2="173"/>
+</g>
+<rect class="node" x="338" y="16" width="84" height="28" rx="14"/>
+<text x="380" y="35" text-anchor="middle" font-size="14">root</text>
+<rect class="node" x="158" y="93" width="84" height="28" rx="14"/>
+<text x="200" y="112" text-anchor="middle" font-size="14">Bread:6</text>
+<rect class="node" x="558" y="93" width="84" height="28" rx="14"/>
+<text x="600" y="112" text-anchor="middle" font-size="14">Milk:2</text>
+<rect class="node" x="68" y="173" width="84" height="28" rx="14"/>
+<text x="110" y="192" text-anchor="middle" font-size="14">Milk:4</text>
+<rect class="node" x="258" y="173" width="84" height="28" rx="14"/>
+<text x="300" y="192" text-anchor="middle" font-size="14">Butter:2</text>
+<rect class="node" x="18" y="253" width="84" height="28" rx="14"/>
+<text x="60" y="272" text-anchor="middle" font-size="14">Butter:2</text>
+<rect class="node" x="138" y="253" width="84" height="28" rx="14"/>
+<text x="180" y="272" text-anchor="middle" font-size="14">Eggs:1</text>
+<rect class="node" x="258" y="253" width="84" height="28" rx="14"/>
+<text x="300" y="272" text-anchor="middle" font-size="14">Eggs:1</text>
+<rect class="node" x="18" y="333" width="84" height="28" rx="14"/>
+<text x="60" y="352" text-anchor="middle" font-size="14">Eggs:1</text>
+<rect class="node" x="488" y="173" width="84" height="28" rx="14"/>
+<text x="530" y="192" text-anchor="middle" font-size="14">Butter:1</text>
+<rect class="node" x="628" y="173" width="84" height="28" rx="14"/>
+<text x="670" y="192" text-anchor="middle" font-size="14">Eggs:1</text>
+</svg>
+</div>
+<p style="font-size:.9rem;color:var(--ink-2)">The diagram shows the main structure. Full tree, written as paths with counts: <code>Bread:6 → Milk:4 → Butter:2 → Eggs:1</code>; <code>Bread → Milk → Eggs:1</code> (T3); <code>Bread → Butter:2 → Eggs:1</code> (T2, T7); <code>Milk:2 → Butter:1</code> and <code>Milk:2 → Eggs:1</code>. Counts under each parent add up correctly (e.g. Bread:6 = Milk:4 + Butter:2).</p>
+<div class="box example"><span class="tag">Mining the tree (illustrative)</span>
+<p><strong>Header table node-links:</strong> Milk appears in 2 places (4 + 2 = 6). Butter in 3 places (2 + 2 + 1 = 5). Eggs in 4 places (1 + 1 + 1 + 1 = 4).</p>
+<p><strong>Conditional pattern base for Eggs:</strong> {Bread, Milk, Butter}:1, {Bread, Milk}:1, {Bread, Butter}:1, {Milk}:1. Item counts inside it: Bread 3, Milk 3, Butter 2. Butter drops out (&lt;3). Frequent results: {Eggs, Bread} = 3 and {Eggs, Milk} = 3.</p>
+<p><strong>Conditional pattern base for Butter:</strong> {Bread, Milk}:2, {Bread}:2, {Milk}:1, giving Bread 4 and Milk 3, so {Butter, Bread} = 4 and {Butter, Milk} = 3. <strong>For Milk:</strong> {Bread}:4, so {Milk, Bread} = 4.</p>
+<p>Together with the four single items this gives exactly the same 9 frequent itemsets Apriori found.</p></div>
+
+<h3>Advantages and limitations</h3>
+<ul>
+<li><strong>Advantages:</strong> no candidate generation, only two scans of the data to build the tree, and often much faster than Apriori when many frequent patterns exist, especially with low minimum support on dense data.</li>
+<li><strong>Limitations:</strong> the tree must fit in memory and can be large when transactions share few prefixes; the recursive mining of conditional trees is more intricate to implement; and it does not remove all computational cost, since very low thresholds still create huge numbers of frequent patterns.</li>
+</ul>
+<div class="box warning"><span class="tag">Same answer, different route</span><p>Apriori and FP-Growth are two ways to find the <em>same</em> frequent itemsets. If they disagree on the same data and threshold, something differs in the inputs or settings; investigate before drawing conclusions. (Graphs 3 and 4 and the comparison in Chapter 10 check this on real data.)</p></div>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 7 ====================== -->
+<section class="chapter" id="ch7">
+<span class="chap-num">Chapter 7</span>
+<h2>ECLAT Algorithm</h2>
+<div class="prose">
+<p>Apriori and FP-Growth use a <strong>horizontal</strong> layout: each transaction lists its items. <strong>ECLAT</strong> (Equivalence Class Transformation) flips this into a <strong>vertical</strong> layout: for each item, store the <strong>TID set</strong>, the set of transaction IDs containing it.</p>
+<div class="table-wrap"><table><caption>Vertical (TID-set) form of the toy data (illustrative)</caption>
+<thead><tr><th>Item</th><th>TID set</th><th class="c">Size</th></tr></thead><tbody>
+<tr><td>Bread</td><td>{1, 2, 3, 5, 7, 8}</td><td class="c">6</td></tr><tr><td>Butter</td><td>{1, 2, 4, 5, 7}</td><td class="c">5</td></tr>
+<tr><td>Milk</td><td>{1, 3, 4, 5, 6, 8}</td><td class="c">6</td></tr><tr><td>Eggs</td><td>{3, 5, 6, 7}</td><td class="c">4</td></tr></tbody></table></div>
+<p>The support count of an itemset is simply the <strong>size of the intersection</strong> of its items' TID sets. No rescanning of the database is needed.</p>
+<div class="box example"><span class="tag">Example (illustrative)</span>
+<p>Bread ∩ Butter = {1, 2, 5, 7}, size 4, so support = 4/8 = 0.500.<br>
+(Bread ∩ Butter) ∩ Milk = {1, 2, 5, 7} ∩ {1, 3, 4, 5, 6, 8} = {1, 5}, size 2, so support({Bread, Butter, Milk}) = 2/8 = 0.250 (below 0.375, so not frequent).</p></div>
+<p>These match the counts from Chapters 4 and 5. ECLAT explores itemsets depth-first, extending an itemset by intersecting TID sets and stopping when a set's size falls below the minimum support count.</p>
+<h3>How it differs</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Apriori</th><th>FP-Growth</th><th>ECLAT</th></tr></thead><tbody>
+<tr><td>Data layout</td><td>Horizontal (transactions)</td><td>Compressed prefix tree</td><td>Vertical (TID sets)</td></tr>
+<tr><td>Search</td><td>Breadth-first, level by level</td><td>Recursive on conditional trees</td><td>Depth-first by intersection</td></tr>
+<tr><td>Candidates counted by</td><td>Scanning the data</td><td>Not generated Apriori-style</td><td>Intersecting TID sets</td></tr></tbody></table></div>
+<ul>
+<li><strong>Advantages:</strong> support counting is a fast set intersection; simple to implement.</li>
+<li><strong>Limitations:</strong> TID sets can be large for common items and consume a lot of memory, and intermediate sets can be big on dense data.</li>
+</ul>
+<p>ECLAT is not part of mlxtend's core API, so the Python chapter uses Apriori and FP-Growth.</p>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 8 ====================== -->
+<section class="chapter" id="ch8">
+<span class="chap-num">Chapter 8</span>
+<h2>Generating Association Rules</h2>
+<div class="prose">
+<p>Once frequent itemsets are known, rules come from splitting each itemset (with two or more items) into an <strong>antecedent</strong> (the "if" part) and a <strong>consequent</strong> (the "then" part), with no overlap. An itemset with \(k\) items produces \(2^k-2\) possible directional rules, so even one frequent itemset can yield several. Each candidate rule is kept only if its <strong>confidence</strong> reaches the <strong>minimum confidence</strong>, and further filters (such as a minimum lift) can be applied.</p>
+<p>Support for every rule is automatically at least <code>min_support</code>, because the rule's support is the support of the frequent itemset it came from.</p>
+
+<h3>Rules from the toy data (<span class="illustrative">illustrative</span>)</h3>
+<p>The five frequent pairs from Chapter 5 give ten directional rules. With minimum confidence 0.60, seven remain. Lift uses the single-item supports: Bread 0.750, Butter 0.625, Milk 0.750, Eggs 0.500.</p>
+<div class="table-wrap"><table>
+<caption>Rules at min support 0.375 and min confidence 0.60 (illustrative)</caption>
+<thead><tr><th>Antecedent</th><th>Consequent</th><th class="c">Support</th><th class="c">Confidence</th><th class="c">Lift</th><th>Interpretation</th></tr></thead><tbody>
+<tr><td>Butter</td><td>Bread</td><td class="c">0.500</td><td class="c">0.800</td><td class="c">1.067</td><td>High confidence; only a slight boost over Bread's base rate</td></tr>
+<tr><td>Bread</td><td>Butter</td><td class="c">0.500</td><td class="c">0.667</td><td class="c">1.067</td><td>Same lift as above, lower confidence: direction matters</td></tr>
+<tr><td>Eggs</td><td>Bread</td><td class="c">0.375</td><td class="c">0.750</td><td class="c">1.000</td><td>Looks strong, but lift 1: no association beyond popularity</td></tr>
+<tr><td>Eggs</td><td>Milk</td><td class="c">0.375</td><td class="c">0.750</td><td class="c">1.000</td><td>Same: Milk appears in 75% of baskets anyway</td></tr>
+<tr><td>Bread</td><td>Milk</td><td class="c">0.500</td><td class="c">0.667</td><td class="c">0.889</td><td>Lift below 1: slightly <em>less</em> Milk than expected</td></tr>
+<tr><td>Milk</td><td>Bread</td><td class="c">0.500</td><td class="c">0.667</td><td class="c">0.889</td><td>Mirror of the row above</td></tr>
+<tr><td>Butter</td><td>Milk</td><td class="c">0.375</td><td class="c">0.600</td><td class="c">0.800</td><td>Negative association relative to independence</td></tr>
+</tbody></table></div>
+<p>The three removed rules (confidence below 0.60) are Bread → Eggs (0.500), Milk → Butter (0.500) and Milk → Eggs (0.500). Recall that Bread and Eggs gave confidence 0.75 for Eggs → Bread but 0.50 for Bread → Eggs.</p>
+<div class="box warning"><span class="tag">Why support and confidence alone can mislead</span>
+<p>Five of these seven "confident" rules have lift of 1 or less. They look good only because Bread and Milk are in most baskets. Lift, leverage and conviction correct for the popularity of the consequent, which is why they should be read together with support and confidence.</p></div>
+<p class="illustrative">These toy rules are not results from the real retail dataset. The actual rules mined from the UCI data are shown in Graphs 5 to 7 and saved by the code in Chapter 10 to <code>results/association_rules.csv</code>.</p>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 9 ====================== -->
+<section class="chapter" id="ch9">
+<span class="chap-num">Chapter 9</span>
+<h2>Choosing Thresholds and Evaluating Rules</h2>
+<div class="prose">
+<p>There is no universally correct threshold. Each choice trades discovering more patterns against drowning in weak ones.</p>
+<div class="table-wrap"><table><thead><tr><th>Control</th><th>What it does</th><th>If too low</th><th>If too high</th></tr></thead><tbody>
+<tr><td>Minimum support</td><td>Keeps itemsets seen in enough baskets</td><td>Huge numbers of itemsets; noisy, slow</td><td>Only obvious, popular combinations survive; rare but interesting ones lost</td></tr>
+<tr><td>Minimum confidence</td><td>Keeps rules that hold often when the antecedent occurs</td><td>Many unreliable rules</td><td>Few rules; may drop useful ones</td></tr>
+<tr><td>Lift</td><td>Compares against the consequent's base rate</td><td>(threshold near or below 1) includes chance-level rules</td><td>Favours rare items</td></tr>
+<tr><td>Leverage</td><td>Absolute excess co-occurrence</td><td>-</td><td>Favours frequent items</td></tr>
+<tr><td>Conviction</td><td>How rarely the rule fails vs. independence</td><td>-</td><td>Unstable/infinite when confidence is 1</td></tr></tbody></table></div>
+<p>Lowering minimum support generally allows more <em>itemsets</em> to qualify; lowering minimum confidence generally allows more <em>rules</em> to qualify from the same itemsets. Graph 8 measures this on real data.</p>
+<h3>Typical problems</h3>
+<ul>
+<li><strong>Rule count explosion:</strong> low thresholds yield thousands of rules; filter and sort by several measures.</li>
+<li><strong>Redundancy:</strong> if {A} → {C} is nearly as good as {A, B} → {C}, the longer rule adds little. Mirror rules (A → B and B → A) also double the count.</li>
+<li><strong>Rare-item problem:</strong> with a single support threshold, rare but meaningful items are never frequent, so their rules are never found.</li>
+<li><strong>Very common items:</strong> a rule whose consequent is in most baskets has high confidence almost automatically (see the toy example, where Eggs → Milk had confidence 0.75 and lift 1).</li>
+</ul>
+<div class="box takeaway"><span class="tag">Takeaway</span><p>No single metric guarantees a useful business recommendation. Combine support (is it common enough to matter?), lift or leverage (is it more than popularity?), and domain judgement (is it actionable?).</p></div>
+</div>
+</section>
+
+<!-- ====================== GRAPHS ====================== -->
+<section class="chapter" id="graphs">
+<span class="chap-num">Data-based graphs</span>
+<h2>The Eight Graphs (Real Retail Data)</h2>
+<div class="prose">
+<p>All eight graphs are produced by <code>generate_graphs.py</code> from the <strong>actual UCI Online Retail dataset</strong>, using one documented transaction subset, so they can be compared with each other. Nothing is hard-coded: the plotted values, the annotations and the takeaways below are generated from your run and saved in <code>assets/data/results_summary.js</code>.</p>
+<p>Settings used (shown after you run the script) are summarised in the table in Chapter 2 and printed on every graph's footer. Associations here describe <strong>co-occurrence</strong> in the data and are not evidence of cause and effect.</p>
+<p><a class="btn" href="https://archive.ics.uci.edu/static/public/352/online+retail.zip" rel="noopener">Download Dataset (UCI, zip)</a></p>
+</div>
+<nav class="gallery" aria-label="Graph gallery"><a href="#graph1"><b>Graph 1</b>Transaction Item Frequency</a><a href="#graph2"><b>Graph 2</b>Itemset Support Comparison</a><a href="#graph3"><b>Graph 3</b>Apriori Frequent Itemsets</a><a href="#graph4"><b>Graph 4</b>FP-Growth Frequent Itemsets</a><a href="#graph5"><b>Graph 5</b>Association Rule Confidence and Lift</a><a href="#graph6"><b>Graph 6</b>Support vs Confidence</a><a href="#graph7"><b>Graph 7</b>Association Rule Heatmap</a><a href="#graph8"><b>Graph 8</b>Minimum Support Threshold Analysis</a></nav>
+
+<h3 id="graph1">Graph 1 - Transaction Item Frequency</h3>
+<figure class="graph">
+<img src="assets/images/association-item-frequency.png" alt="Horizontal bar chart of the 15 products that appear in the most invoices, with invoice counts and support labelled on each bar." width="1100" height="700" loading="lazy">
+<figcaption>Graph 1: Transaction Item Frequency (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>A ranked bar chart of the products that appear in the most baskets (invoices) in our documented subset.</p>
+<h4>How Was It Calculated?</h4><p>From the cleaned data, each product is counted at most once per invoice, so a bar equals the number of distinct invoices containing it. Support = that count divided by the number of invoices in the basket matrix. No mining threshold is involved.</p>
+<h4>How Should You Read It?</h4><p>Each horizontal bar is one product; bar length and the printed number are invoice counts, and the bracketed value is the support. Product names are the most common description for each StockCode.</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g1"><li>Each bar counts invoices containing the product, not units sold.</li><li>Dividing a bar&#x27;s count by the number of invoices gives that item&#x27;s support.</li></ul></div>
+<h4>Important Limitation</h4><p>A product sold in large quantities in a few invoices will score low here; this chart ranks by how many baskets contain the item. Results describe the documented subset, not the whole retailer. High frequency makes high support likely, which can also make rules about these items look strong when they are only popular.</p>
+</div>
+<h3 id="graph2">Graph 2 - Itemset Support Comparison</h3>
+<figure class="graph">
+<img src="assets/images/association-itemset-support.png" alt="Horizontal bar chart comparing support of the most frequent single items, pairs and triples, with each bar coloured by itemset size." width="1100" height="700" loading="lazy">
+<figcaption>Graph 2: Itemset Support Comparison (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>The support of the most frequent single items, item pairs and (if any exist) triples, side by side.</p>
+<h4>How Was It Calculated?</h4><p>Itemsets and supports come from FP-Growth on the real basket matrix at the stated minimum support. For each size we show the highest-support itemsets. The script also asserts that every multi-item itemset's support is no larger than that of any of its items.</p>
+<h4>How Should You Read It?</h4><p>Bar length is support (share of invoices containing every item in the itemset). Colour shows itemset size (blue = 1 item, orange = 2, aqua = 3).</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g2"><li>A multi-item itemset can never have higher support than any item inside it.</li><li>Itemset support is not rule confidence: it has no direction.</li></ul></div>
+<h4>Important Limitation</h4><p>Itemset support says nothing about which item leads to which; confidence and lift (Graphs 5-7) are needed for that. Support depends on the subset and the denominator.</p>
+</div>
+<h3 id="graph3">Graph 3 - Apriori Frequent Itemsets</h3>
+<figure class="graph">
+<img src="assets/images/association-apriori-itemsets.png" alt="Horizontal bar chart of the highest-support frequent itemsets with two or more items found by Apriori, with a dashed line at the minimum support." width="1100" height="700" loading="lazy">
+<figcaption>Graph 3: Apriori Frequent Itemsets (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>The strongest multi-item frequent itemsets that Apriori found in the basket data.</p>
+<h4>How Was It Calculated?</h4><p>Apriori runs on the one-hot basket matrix with the stated minimum support. It builds candidates level by level and prunes any candidate with an infrequent subset (Chapter 5). The chart lists the top 15 itemsets of size 2 or more by support.</p>
+<h4>How Should You Read It?</h4><p>Bars show support; colour shows itemset size; the dashed vertical line marks the minimum support threshold, so every bar sits at or to the right of it.</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g3"><li>Only itemsets at or above the minimum support are returned.</li><li>Itemsets are not rules: they have no direction yet.</li></ul></div>
+<h4>Important Limitation</h4><p>Only a top-15 selection is plotted, and the itemset size is capped by the configured maximum length. A lower threshold would reveal more itemsets, including many weak ones.</p>
+</div>
+<h3 id="graph4">Graph 4 - FP-Growth Frequent Itemsets</h3>
+<figure class="graph">
+<img src="assets/images/association-fpgrowth-itemsets.png" alt="Horizontal bar chart of the highest-support frequent itemsets with two or more items found by FP-Growth, with a dashed line at the minimum support." width="1100" height="700" loading="lazy">
+<figcaption>Graph 4: FP-Growth Frequent Itemsets (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>The same kind of chart as Graph 3, but produced by FP-Growth.</p>
+<h4>How Was It Calculated?</h4><p>FP-Growth runs on the identical basket matrix and the same minimum support as Graph 3. It compresses the baskets into an FP-tree and mines it recursively instead of generating Apriori-style candidates (Chapter 6). The script compares both result sets itemset by itemset.</p>
+<h4>How Should You Read It?</h4><p>Same axes and colours as Graph 3. If the two algorithms agree, the bars match exactly.</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g4"><li>Both algorithms must return identical itemsets for identical inputs.</li><li>Runtime can differ even when results match.</li></ul></div>
+<h4>Important Limitation</h4><p>Speed differences on a small subset say little about performance on larger data. If itemsets differed between the algorithms, check preprocessing and settings before drawing conclusions.</p>
+</div>
+<h3 id="graph5">Graph 5 - Association Rule Confidence and Lift</h3>
+<figure class="graph">
+<img src="assets/images/association-confidence-lift.png" alt="Scatter plot of association rules with confidence on the horizontal axis and lift on the vertical axis, point size showing support, and a horizontal line at lift equals 1." width="1100" height="700" loading="lazy">
+<figcaption>Graph 5: Association Rule Confidence and Lift (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>Every generated rule as a point, comparing how reliable it is (confidence) with how much more often the consequent appears than chance (lift).</p>
+<h4>How Was It Calculated?</h4><p>Rules come from the FP-Growth itemsets at the stated minimum confidence. Confidence = support(A∪B)/support(A); lift = confidence/support(B). Metrics were also recomputed from the raw basket matrix for a sample of rules and matched.</p>
+<h4>How Should You Read It?</h4><p>x = confidence, y = lift, point area grows with support. The orange horizontal line is lift = 1 (independence). Points above it are positively associated, on it independent, below it negatively associated. Three representative rules are labelled.</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g5"><li>Lift above 1 means the consequent appears more often with the antecedent than overall.</li><li>High confidence with lift near 1 usually means the consequent is simply popular.</li></ul></div>
+<h4>Important Limitation</h4><p>Lift can be very high for rare items and is unstable when counts are small. A high-lift rule is not automatically useful or causal.</p>
+</div>
+<h3 id="graph6">Graph 6 - Support vs Confidence</h3>
+<figure class="graph">
+<img src="assets/images/association-support-confidence.png" alt="Scatter plot of association rules with support on the horizontal axis and confidence on the vertical axis, coloured by whether lift is above or at most 1, with dashed threshold lines." width="1100" height="700" loading="lazy">
+<figcaption>Graph 6: Support vs Confidence (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>Each rule's reach (support) against its reliability (confidence).</p>
+<h4>How Was It Calculated?</h4><p>Same rules as Graph 5. Dashed lines mark the minimum support and minimum confidence used to generate them; point size grows with lift.</p>
+<h4>How Should You Read It?</h4><p>x = support, y = confidence. Right means the rule covers more baskets; up means it holds more often. Blue points have lift above 1, orange points lift of 1 or less.</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g6"><li>Rules in the upper right are both common and reliable, but check lift before trusting them.</li><li>A rule can have high confidence and low support: reliable, but based on few baskets.</li></ul></div>
+<h4>Important Limitation</h4><p>Both axes ignore how popular the consequent is, so a high point may only reflect a very common item. The thresholds you choose decide which rules can appear at all.</p>
+</div>
+<h3 id="graph7">Graph 7 - Association Rule Heatmap</h3>
+<figure class="graph">
+<img src="assets/images/association-rule-heatmap.png" alt="Heatmap with antecedent items on the vertical axis and consequent items on the horizontal axis, coloured by lift for the highest-lift single-item rules." width="1100" height="700" loading="lazy">
+<figcaption>Graph 7: Association Rule Heatmap (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>A compact grid of the top single-item rules; each coloured cell is one rule antecedent → consequent.</p>
+<h4>How Was It Calculated?</h4><p>Selection method: among rules with one item on each side, lift above 1, support at least the minimum support and confidence at least the minimum confidence, take the 20 with the highest lift (ties broken by confidence). The cell value is lift.</p>
+<h4>How Should You Read It?</h4><p>Rows are antecedents, columns are consequents, darker blue means higher lift. Grey cells were not selected (they are not necessarily absent from the data).</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g7"><li>Darker cells mean higher lift for that selected rule.</li><li>Only a documented top-20 selection is shown; grey cells are simply not selected.</li></ul></div>
+<h4>Important Limitation</h4><p>A top-by-lift selection favours rarer items and hides most rules. Lift is a ratio and does not show how many baskets are involved, so always check support. A heatmap of rules does not establish causation.</p>
+</div>
+<h3 id="graph8">Graph 8 - Minimum Support Threshold Analysis</h3>
+<figure class="graph">
+<img src="assets/images/association-support-threshold-analysis.png" alt="Two line charts sharing the minimum support axis: left the number of frequent itemsets, right the number of association rules, at each tested threshold." width="1100" height="700" loading="lazy">
+<figcaption>Graph 8: Minimum Support Threshold Analysis (computed from the UCI Online Retail dataset; click to enlarge).</figcaption>
+</figure>
+<div class="explain">
+<h4>What Are You Looking At?</h4><p>How many frequent itemsets (left) and rules (right) survive at each minimum support level.</p>
+<h4>How Was It Calculated?</h4><p>FP-Growth is rerun on the same basket matrix for each threshold in the grid; rules are generated from each result at the same minimum confidence. Every number is counted, not assumed.</p>
+<h4>How Should You Read It?</h4><p>x = minimum support threshold, y = count. Each point is labelled with its actual value (log scale only if the range is very large and the axis label says so).</p>
+<div class="box takeaway"><span class="tag">Key Takeaways</span>
+<p style="font-size:.85rem;margin:0 0 .4rem">Filled in from your actual run once <code>generate_graphs.py</code> has been executed; until then, general facts about this chart:</p>
+<ul data-takeaways="g8"><li>Raising the minimum support never increases the number of frequent itemsets.</li><li>Lower thresholds find more patterns but cost more time and add more weak rules.</li></ul></div>
+<h4>Important Limitation</h4><p>Counts depend on the chosen subset, the item cap and maximum itemset length. More patterns are not better patterns; the right threshold depends on how many transactions you need behind a rule.</p>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 10 ====================== -->
+<section class="chapter" id="ch10">
+<span class="chap-num" id="python">Chapter 10</span>
+<h2>Python Implementation</h2>
+<div class="prose">
+<p>Below is the complete pipeline file, <code>association_rules_pipeline.py</code>, exactly as stored in the repository. It performs all 14 steps, and <code>generate_graphs.py</code> imports it so the graphs, the CSV files and this chapter share one code path.</p>
+<p><a class="btn" href="https://archive.ics.uci.edu/static/public/352/online+retail.zip" rel="noopener">Download Dataset (UCI, zip)</a></p>
+<h3>Setup</h3>
+<div class="codewrap"><button class="copy" type="button">Copy</button><pre><code>pip install -r requirements.txt
+python download_dataset.py            # saves data/online_retail.xlsx
+python association_rules_pipeline.py  # steps 1-14, prints results, writes results/*.csv
+python generate_graphs.py             # the same pipeline + the eight PNG graphs</code></pre></div>
+<div class="box warning"><span class="tag">Computation warning</span><p>Mining <em>all</em> products of the full dataset (thousands of columns) with a low support can use very large amounts of memory and time. The default configuration therefore mines a <strong>documented subset</strong> (UK invoices, 100 most frequent products, baskets with at least 2 of them, maximum itemset length 4). Results describe that subset only. Change <code>top_n_products</code>, <code>country</code>, <code>min_support</code> and the other fields of <code>Config</code>, or use the command-line flags such as <code>--top-n 200 --min-support 0.015</code>.</p></div>
+<p>Library versions matter: the signature of <code>association_rules</code> differs between mlxtend releases (newer ones need the number of transactions as <code>num_itemsets</code>). The code inspects the installed function and passes the right arguments, so it works across versions.</p>
+<h3>The full pipeline code</h3>
+<div class="codewrap"><button class="copy" type="button">Copy</button><pre><code>&quot;&quot;&quot;
+association_rules_pipeline.py
+=============================
+End-to-end Association Rule Learning pipeline on the UCI Online Retail dataset.
+
+Steps (the same numbering is used in Chapter 10 of the website):
+  1. Load the dataset                      8. Mine frequent itemsets (FP-Growth)
+  2. Inspect columns, size, missing values 9. Generate association rules
+  3. Clean cancellations / bad quantities 10. Compute support, confidence, lift,
+  4. Drop unusable identifiers                leverage, conviction
+  5. Build the transaction-item baskets   11. Filter rules with thresholds
+  6. Encode baskets into a binary matrix  12. Sort / inspect strongest rules
+  7. Mine frequent itemsets (Apriori)     13. Compare Apriori and FP-Growth
+                                          14. Save results to CSV
+
+Run it directly:
+    python association_rules_pipeline.py --data data/online_retail.xlsx
+
+Nothing in this file contains hard-coded results: every number is computed from
+the dataset you supply. Get the dataset with:  python download_dataset.py
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import argparse
+import inspect
+import json
+import sys
+import time
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from mlxtend.frequent_patterns import apriori, association_rules, fpgrowth
+from mlxtend.preprocessing import TransactionEncoder
+
+DATASET_URL = &quot;https://archive.ics.uci.edu/dataset/352/online+retail&quot;
+DATASET_ZIP_URL = &quot;https://archive.ics.uci.edu/static/public/352/online+retail.zip&quot;
+
+REQUIRED_COLUMNS = [
+    &quot;InvoiceNo&quot;, &quot;StockCode&quot;, &quot;Description&quot;, &quot;Quantity&quot;,
+    &quot;InvoiceDate&quot;, &quot;UnitPrice&quot;, &quot;CustomerID&quot;, &quot;Country&quot;,
+]
+
+
+# --------------------------------------------------------------------------
+# Configuration: every filtering / selection decision lives here
+# --------------------------------------------------------------------------
+@dataclass
+class Config:
+    data_path: str = &quot;data/online_retail.xlsx&quot;
+    country: str | None = &quot;United Kingdom&quot;   # None -&gt; use every country
+    top_n_products: int = 100                # keep the N products found in most invoices
+    min_basket_size: int = 2                 # drop invoices with fewer items (after item filtering)
+    min_support: float = 0.02                # relative support threshold for Apriori/FP-Growth
+    min_confidence: float = 0.30             # confidence threshold for rule generation
+    min_lift: float = 1.0                    # extra filter applied when inspecting rules
+    max_itemset_len: int | None = 4          # cap itemset size to keep runtime predictable
+    threshold_grid: list = field(default_factory=lambda: [0.01, 0.015, 0.02, 0.03, 0.04, 0.05])
+    results_dir: str = &quot;results&quot;
+
+
+# --------------------------------------------------------------------------
+# Steps 1-2: load and inspect
+# --------------------------------------------------------------------------
+def load_dataset(path: str) -&gt; pd.DataFrame:
+    &quot;&quot;&quot;Step 1 - load the real UCI file (xlsx or csv). Fail loudly if it is missing.&quot;&quot;&quot;
+    p = Path(path)
+    if not p.exists():
+        sys.exit(
+            f&quot;\nDataset not found at &#x27;{p}&#x27;.\n&quot;
+            &quot;The UCI Online Retail dataset is required; no substitute data is created.\n&quot;
+            f&quot;  Option A: python download_dataset.py\n&quot;
+            f&quot;  Option B: download it manually from {DATASET_URL}\n&quot;
+            &quot;            (zip contains &#x27;Online Retail.xlsx&#x27;), then save it as data/online_retail.xlsx\n&quot;
+        )
+    if p.suffix.lower() == &quot;.csv&quot;:
+        df = pd.read_csv(p, dtype={&quot;InvoiceNo&quot;: str, &quot;StockCode&quot;: str}, encoding=&quot;latin-1&quot;)
+        df[&quot;InvoiceDate&quot;] = pd.to_datetime(df[&quot;InvoiceDate&quot;])
+    else:
+        # dtype=str on the identifiers stops pandas turning &#x27;536365&#x27; into a number
+        # and keeps codes such as &#x27;85123A&#x27; intact.
+        df = pd.read_excel(p, dtype={&quot;InvoiceNo&quot;: str, &quot;StockCode&quot;: str}, engine=&quot;openpyxl&quot;)
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+    if missing:
+        sys.exit(f&quot;Unexpected file layout: missing columns {missing}. Found {list(df.columns)}&quot;)
+    return df
+
+
+def inspect_dataset(df: pd.DataFrame) -&gt; dict:
+    &quot;&quot;&quot;Step 2 - report actual columns, dimensions, dtypes and missing values.&quot;&quot;&quot;
+    info = {
+        &quot;rows&quot;: int(len(df)),
+        &quot;columns&quot;: list(df.columns),
+        &quot;dtypes&quot;: {c: str(t) for c, t in df.dtypes.items()},
+        &quot;missing_values&quot;: {c: int(v) for c, v in df.isna().sum().items()},
+        &quot;distinct_invoices&quot;: int(df[&quot;InvoiceNo&quot;].nunique()),
+        &quot;distinct_stock_codes&quot;: int(df[&quot;StockCode&quot;].nunique()),
+        &quot;cancelled_invoice_rows&quot;: int(df[&quot;InvoiceNo&quot;].astype(str).str.startswith(&quot;C&quot;).sum()),
+        &quot;date_min&quot;: str(df[&quot;InvoiceDate&quot;].min()),
+        &quot;date_max&quot;: str(df[&quot;InvoiceDate&quot;].max()),
+    }
+    print(&quot;=== Dataset inspection ===&quot;)
+    print(f&quot;Rows x columns : {df.shape[0]:,} x {df.shape[1]}&quot;)
+    print(f&quot;Date range     : {info[&#x27;date_min&#x27;]}  -&gt;  {info[&#x27;date_max&#x27;]}&quot;)
+    print(f&quot;Invoices       : {info[&#x27;distinct_invoices&#x27;]:,}   Stock codes: {info[&#x27;distinct_stock_codes&#x27;]:,}&quot;)
+    print(&quot;Missing values per column:&quot;)
+    print(df.isna().sum().to_string())
+    print(f&quot;Rows on cancellation invoices (&#x27;C&#x27; prefix): {info[&#x27;cancelled_invoice_rows&#x27;]:,}\n&quot;)
+    return info
+
+
+# --------------------------------------------------------------------------
+# Steps 3-4: cleaning
+# --------------------------------------------------------------------------
+def clean_transactions(df: pd.DataFrame, cfg: Config) -&gt; tuple[pd.DataFrame, dict]:
+    &quot;&quot;&quot;Steps 3-4 - apply and LOG every cleaning rule, in order.&quot;&quot;&quot;
+    log = {&quot;rows_start&quot;: int(len(df))}
+    d = df.copy()
+
+    # 4a. unusable identifiers: grouping needs InvoiceNo, items need StockCode
+    d = d.dropna(subset=[&quot;InvoiceNo&quot;, &quot;StockCode&quot;])
+    d[&quot;InvoiceNo&quot;] = d[&quot;InvoiceNo&quot;].astype(str).str.strip()
+    d[&quot;StockCode&quot;] = d[&quot;StockCode&quot;].astype(str).str.strip().str.upper()
+    log[&quot;after_dropping_missing_ids&quot;] = int(len(d))
+
+    # 3a. cancelled invoices: the source marks them with a leading &#x27;C&#x27;
+    d = d[~d[&quot;InvoiceNo&quot;].str.startswith(&quot;C&quot;)]
+    log[&quot;after_removing_cancelled_invoices&quot;] = int(len(d))
+
+    # 3b. non-positive quantities (returns, write-offs, adjustments)
+    d = d[d[&quot;Quantity&quot;] &gt; 0]
+    log[&quot;after_removing_nonpositive_quantity&quot;] = int(len(d))
+
+    # 3c. zero / negative prices are stock adjustments, not purchases
+    d = d[d[&quot;UnitPrice&quot;] &gt; 0]
+    log[&quot;after_removing_nonpositive_price&quot;] = int(len(d))
+
+    # 4b. non-product codes (POST, DOT, M, BANK CHARGES, AMAZONFEE, ...).
+    #     Real products start with a 5-digit number (optionally with a letter suffix).
+    d = d[d[&quot;StockCode&quot;].str.match(r&quot;^\d{5}&quot;)]
+    log[&quot;after_removing_non_product_codes&quot;] = int(len(d))
+
+    # Optional documented subset: one country
+    if cfg.country:
+        d = d[d[&quot;Country&quot;] == cfg.country]
+    log[&quot;after_country_filter&quot;] = int(len(d))
+    log[&quot;country_filter&quot;] = cfg.country or &quot;all countries&quot;
+
+    # CustomerID is NOT required: invoices are the transactions. Rows with a missing
+    # CustomerID are kept, and we report how many remain so the choice is visible.
+    log[&quot;rows_with_missing_customer_id_kept&quot;] = int(d[&quot;CustomerID&quot;].isna().sum())
+    log[&quot;rows_final_clean&quot;] = int(len(d))
+    return d, log
+
+
+# --------------------------------------------------------------------------
+# Step 5-6: baskets and encoding
+# --------------------------------------------------------------------------
+def make_labels(d: pd.DataFrame, max_len: int = 30) -&gt; dict:
+    &quot;&quot;&quot;Readable, unique label per StockCode (most common description, title-cased).&quot;&quot;&quot;
+    desc = (
+        d.dropna(subset=[&quot;Description&quot;])
+        .assign(Description=lambda x: x[&quot;Description&quot;].astype(str).str.strip())
+        .groupby(&quot;StockCode&quot;)[&quot;Description&quot;]
+        .agg(lambda s: s.value_counts().idxmax())
+    )
+    labels, seen = {}, set()
+    for code in d[&quot;StockCode&quot;].unique():
+        text = str(desc.get(code, code)).title()
+        text = text if len(text) &lt;= max_len else text[: max_len - 1].rstrip() + &quot;…&quot;
+        if text in seen:                      # keep labels unique
+            text = f&quot;{text} ({code})&quot;
+        seen.add(text)
+        labels[code] = text
+    return labels
+
+
+def build_baskets(d: pd.DataFrame, cfg: Config):
+    &quot;&quot;&quot;Step 5 - group rows into invoices; keep the top-N products; drop tiny baskets.&quot;&quot;&quot;
+    # Count each product at most ONCE per invoice (drop duplicate invoice/product rows)
+    inv_item = d[[&quot;InvoiceNo&quot;, &quot;StockCode&quot;]].drop_duplicates()
+    invoices_before = int(inv_item[&quot;InvoiceNo&quot;].nunique())
+
+    freq = inv_item[&quot;StockCode&quot;].value_counts()          # = number of invoices containing the item
+    keep = set(freq.head(cfg.top_n_products).index)
+    inv_item = inv_item[inv_item[&quot;StockCode&quot;].isin(keep)]
+
+    sizes = inv_item.groupby(&quot;InvoiceNo&quot;)[&quot;StockCode&quot;].transform(&quot;size&quot;)
+    inv_item = inv_item[sizes &gt;= cfg.min_basket_size]
+
+    baskets = inv_item.groupby(&quot;InvoiceNo&quot;)[&quot;StockCode&quot;].apply(lambda s: sorted(s)).tolist()
+    meta = {
+        &quot;invoices_before_item_filter&quot;: invoices_before,
+        &quot;distinct_products_before_item_filter&quot;: int(freq.size),
+        &quot;products_kept&quot;: int(len(keep)),
+        &quot;min_basket_size&quot;: cfg.min_basket_size,
+        &quot;transactions_in_subset&quot;: int(len(baskets)),
+    }
+    return baskets, meta
+
+
+def encode_baskets(baskets: list) -&gt; pd.DataFrame:
+    &quot;&quot;&quot;Step 6 - one-hot encode: rows = invoices, columns = StockCode, values = True/False.&quot;&quot;&quot;
+    te = TransactionEncoder()
+    arr = te.fit(baskets).transform(baskets)
+    return pd.DataFrame(arr, columns=te.columns_).astype(bool)
+
+
+# --------------------------------------------------------------------------
+# Steps 7-10: mining and rules
+# --------------------------------------------------------------------------
+def _timed(fn, *args, **kwargs):
+    t0 = time.perf_counter()
+    out = fn(*args, **kwargs)
+    return out, time.perf_counter() - t0
+
+
+def mine_apriori(basket_df, cfg, min_support=None):
+    &quot;&quot;&quot;Step 7.&quot;&quot;&quot;
+    ms = cfg.min_support if min_support is None else min_support
+    return _timed(apriori, basket_df, min_support=ms, use_colnames=True, max_len=cfg.max_itemset_len)
+
+
+def mine_fpgrowth(basket_df, cfg, min_support=None):
+    &quot;&quot;&quot;Step 8.&quot;&quot;&quot;
+    ms = cfg.min_support if min_support is None else min_support
+    return _timed(fpgrowth, basket_df, min_support=ms, use_colnames=True, max_len=cfg.max_itemset_len)
+
+
+def make_rules(freq: pd.DataFrame, n_transactions: int, min_confidence: float) -&gt; pd.DataFrame:
+    &quot;&quot;&quot;
+    Steps 9-10. mlxtend&#x27;s association_rules signature changed across versions
+    (newer releases require `num_itemsets`), so we inspect the installed signature
+    instead of assuming one.
+    &quot;&quot;&quot;
+    if freq.empty or (freq[&quot;itemsets&quot;].map(len) &lt; 2).all():
+        return pd.DataFrame()
+    params = inspect.signature(association_rules).parameters
+    kwargs = dict(metric=&quot;confidence&quot;, min_threshold=min_confidence)
+    if &quot;num_itemsets&quot; in params:
+        kwargs[&quot;num_itemsets&quot;] = n_transactions
+    rules = association_rules(freq, **kwargs)
+    keep = [&quot;antecedents&quot;, &quot;consequents&quot;, &quot;antecedent support&quot;, &quot;consequent support&quot;,
+            &quot;support&quot;, &quot;confidence&quot;, &quot;lift&quot;, &quot;leverage&quot;, &quot;conviction&quot;]
+    return rules[keep].reset_index(drop=True)
+
+
+def verify_rules(rules: pd.DataFrame, basket_df: pd.DataFrame, n_check: int = 25) -&gt; int:
+    &quot;&quot;&quot;
+    Independent check: recompute the five metrics straight from the binary matrix
+    for a sample of rules and assert they match mlxtend&#x27;s output.
+    &quot;&quot;&quot;
+    if rules.empty:
+        return 0
+    m = basket_df.values
+    cols = {c: i for i, c in enumerate(basket_df.columns)}
+    N = m.shape[0]
+
+    def sup(items):
+        return m[:, [cols[i] for i in items]].all(axis=1).sum() / N
+
+    sample = rules.sample(min(n_check, len(rules)), random_state=0)
+    for _, r in sample.iterrows():
+        a, c = set(r[&quot;antecedents&quot;]), set(r[&quot;consequents&quot;])
+        s_a, s_c, s_ac = sup(a), sup(c), sup(a | c)
+        conf = s_ac / s_a
+        lift = conf / s_c
+        lev = s_ac - s_a * s_c
+        conv = np.inf if np.isclose(conf, 1.0) else (1 - s_c) / (1 - conf)
+        assert np.isclose(s_ac, r[&quot;support&quot;]), &quot;support mismatch&quot;
+        assert np.isclose(conf, r[&quot;confidence&quot;]), &quot;confidence mismatch&quot;
+        assert np.isclose(lift, r[&quot;lift&quot;]), &quot;lift mismatch&quot;
+        assert np.isclose(lev, r[&quot;leverage&quot;]), &quot;leverage mismatch&quot;
+        if np.isfinite(conv) and np.isfinite(r[&quot;conviction&quot;]):
+            assert np.isclose(conv, r[&quot;conviction&quot;]), &quot;conviction mismatch&quot;
+        else:
+            assert (not np.isfinite(conv)) == (not np.isfinite(r[&quot;conviction&quot;])), &quot;conviction inf mismatch&quot;
+    return int(len(sample))
+
+
+def compare_miners(ap: pd.DataFrame, fp: pd.DataFrame) -&gt; dict:
+    &quot;&quot;&quot;Step 13 - are the two result sets identical (same itemsets, same supports)?&quot;&quot;&quot;
+    a = {frozenset(i): round(float(s), 10) for i, s in zip(ap[&quot;itemsets&quot;], ap[&quot;support&quot;])}
+    f = {frozenset(i): round(float(s), 10) for i, s in zip(fp[&quot;itemsets&quot;], fp[&quot;support&quot;])}
+    return {
+        &quot;apriori_itemsets&quot;: len(a),
+        &quot;fpgrowth_itemsets&quot;: len(f),
+        &quot;same_itemsets&quot;: set(a) == set(f),
+        &quot;same_supports&quot;: set(a) == set(f) and all(a[k] == f[k] for k in a),
+        &quot;only_in_apriori&quot;: len(set(a) - set(f)),
+        &quot;only_in_fpgrowth&quot;: len(set(f) - set(a)),
+    }
+
+
+def threshold_analysis(basket_df, cfg) -&gt; pd.DataFrame:
+    &quot;&quot;&quot;Frequent-itemset and rule counts across several minimum supports (same basket matrix).&quot;&quot;&quot;
+    n = len(basket_df)
+    rows = []
+    for ms in sorted(cfg.threshold_grid, reverse=True):
+        fi, secs = mine_fpgrowth(basket_df, cfg, min_support=ms)
+        rules = make_rules(fi, n, cfg.min_confidence)
+        rows.append({&quot;min_support&quot;: ms, &quot;frequent_itemsets&quot;: len(fi),
+                     &quot;rules&quot;: len(rules), &quot;fpgrowth_seconds&quot;: round(secs, 3)})
+    return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------
+# Helpers for display / saving
+# --------------------------------------------------------------------------
+def fmt_itemset(items, labels) -&gt; str:
+    return &quot; + &quot;.join(labels.get(i, i) for i in sorted(items))
+
+
+def readable(df: pd.DataFrame, labels: dict) -&gt; pd.DataFrame:
+    &quot;&quot;&quot;Replace frozensets by readable strings (for CSV output / printing).&quot;&quot;&quot;
+    out = df.copy()
+    for col in (&quot;itemsets&quot;, &quot;antecedents&quot;, &quot;consequents&quot;):
+        if col in out.columns:
+            out[col] = out[col].map(lambda s: fmt_itemset(s, labels))
+    return out
+
+
+def run_pipeline(cfg: Config, verbose: bool = True) -&gt; dict:
+    &quot;&quot;&quot;Run steps 1-13 and return everything the graph script (and you) may need.&quot;&quot;&quot;
+    raw = load_dataset(cfg.data_path)
+    info = inspect_dataset(raw)
+    clean, clean_log = clean_transactions(raw, cfg)
+    labels = make_labels(clean)
+    baskets, basket_meta = build_baskets(clean, cfg)
+    if not baskets:
+        sys.exit(&quot;No transactions left after filtering - relax the configuration.&quot;)
+    basket_df = encode_baskets(baskets)
+    n = len(basket_df)
+
+    ap, t_ap = mine_apriori(basket_df, cfg)
+    fp, t_fp = mine_fpgrowth(basket_df, cfg)
+    comparison = compare_miners(ap, fp)
+    comparison.update(apriori_seconds=round(t_ap, 3), fpgrowth_seconds=round(t_fp, 3))
+
+    rules = make_rules(fp, n, cfg.min_confidence)
+    checked = verify_rules(rules, basket_df)
+    thresholds = threshold_analysis(basket_df, cfg)
+
+    if verbose:
+        print(&quot;=== Cleaning log ===&quot;)
+        print(json.dumps(clean_log, indent=2))
+        print(&quot;\n=== Transaction subset ===&quot;)
+        print(json.dumps(basket_meta, indent=2))
+        print(f&quot;\nBasket matrix: {basket_df.shape[0]:,} invoices x {basket_df.shape[1]} products&quot;)
+        print(&quot;\n=== Apriori vs FP-Growth ===&quot;)
+        print(json.dumps(comparison, indent=2))
+        print(f&quot;\nRules generated: {len(rules):,}  (metrics re-verified for {checked} sampled rules)&quot;)
+        if not rules.empty:
+            view = rules[(rules[&quot;lift&quot;] &gt;= cfg.min_lift)].sort_values(
+                [&quot;lift&quot;, &quot;confidence&quot;], ascending=False).head(10)
+            print(&quot;\nTop rules by lift (min_lift filter applied):&quot;)
+            print(readable(view, labels).to_string(index=False))
+        print(&quot;\n=== Threshold analysis ===&quot;)
+        print(thresholds.to_string(index=False))
+
+    return dict(cfg=cfg, info=info, clean_log=clean_log, basket_meta=basket_meta,
+                basket_df=basket_df, labels=labels, apriori=ap, fpgrowth=fp,
+                comparison=comparison, rules=rules, thresholds=thresholds,
+                rules_verified=checked)
+
+
+def save_results(res: dict) -&gt; None:
+    &quot;&quot;&quot;Step 14 - write every computed table to CSV/JSON.&quot;&quot;&quot;
+    out = Path(res[&quot;cfg&quot;].results_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    labels = res[&quot;labels&quot;]
+    readable(res[&quot;apriori&quot;], labels).to_csv(out / &quot;frequent_itemsets_apriori.csv&quot;, index=False)
+    readable(res[&quot;fpgrowth&quot;], labels).to_csv(out / &quot;frequent_itemsets_fpgrowth.csv&quot;, index=False)
+    if not res[&quot;rules&quot;].empty:
+        readable(res[&quot;rules&quot;], labels).to_csv(out / &quot;association_rules.csv&quot;, index=False)
+    res[&quot;thresholds&quot;].to_csv(out / &quot;threshold_analysis.csv&quot;, index=False)
+    summary = {&quot;config&quot;: asdict(res[&quot;cfg&quot;]), &quot;dataset&quot;: res[&quot;info&quot;], &quot;cleaning&quot;: res[&quot;clean_log&quot;],
+               &quot;subset&quot;: res[&quot;basket_meta&quot;], &quot;comparison&quot;: res[&quot;comparison&quot;]}
+    (out / &quot;run_summary.json&quot;).write_text(json.dumps(summary, indent=2, default=str))
+    print(f&quot;\nSaved CSV/JSON results to &#x27;{out}/&#x27;&quot;)
+
+
+def parse_args(argv=None) -&gt; Config:
+    p = argparse.ArgumentParser(description=&quot;Association rule mining on UCI Online Retail&quot;)
+    d = Config()
+    p.add_argument(&quot;--data&quot;, default=d.data_path)
+    p.add_argument(&quot;--country&quot;, default=d.country, help=&quot;country to keep (default: United Kingdom)&quot;)
+    p.add_argument(&quot;--all-countries&quot;, action=&quot;store_true&quot;, help=&quot;do not filter by country&quot;)
+    p.add_argument(&quot;--top-n&quot;, type=int, default=d.top_n_products)
+    p.add_argument(&quot;--min-basket-size&quot;, type=int, default=d.min_basket_size)
+    p.add_argument(&quot;--min-support&quot;, type=float, default=d.min_support)
+    p.add_argument(&quot;--min-confidence&quot;, type=float, default=d.min_confidence)
+    p.add_argument(&quot;--min-lift&quot;, type=float, default=d.min_lift)
+    p.add_argument(&quot;--max-len&quot;, type=int, default=d.max_itemset_len)
+    p.add_argument(&quot;--results-dir&quot;, default=d.results_dir)
+    a = p.parse_args(argv)
+    return Config(data_path=a.data, country=None if a.all_countries else a.country,
+                  top_n_products=a.top_n, min_basket_size=a.min_basket_size,
+                  min_support=a.min_support, min_confidence=a.min_confidence,
+                  min_lift=a.min_lift, max_itemset_len=a.max_len, results_dir=a.results_dir)
+
+
+if __name__ == &quot;__main__&quot;:
+    result = run_pipeline(parse_args())
+    save_results(result)
+</code></pre></div>
+<h3>What the important parts do</h3>
+<ul>
+<li><code>load_dataset</code> / <code>inspect_dataset</code> (steps 1-2): reads the real file with identifiers as text (so <code>85123A</code> stays intact) and prints rows, columns, date range and missing values per column. Stops with download instructions if the file is absent; it never fabricates data.</li>
+<li><code>clean_transactions</code> (steps 3-4): removes missing identifiers, invoices starting with "C", non-positive quantities and prices, and non-product codes, and returns a log of how many rows each rule removed.</li>
+<li><code>build_baskets</code> (step 5): <code>drop_duplicates</code> on (invoice, product) so each product counts once per invoice; keeps the top-N products by number of invoices; drops baskets smaller than <code>min_basket_size</code>.</li>
+<li><code>encode_baskets</code> (step 6): mlxtend's <code>TransactionEncoder</code> creates the True/False matrix of invoices × products.</li>
+<li><code>apriori</code> / <code>fpgrowth</code> (steps 7-8): return a table of <code>support</code> and <code>itemsets</code>. <code>support</code> is a fraction of the invoices in the matrix.</li>
+<li><code>make_rules</code> (steps 9-11): produces antecedent, consequent, support, confidence, lift, leverage and conviction. A conviction of <code>inf</code> means confidence equals 1.</li>
+<li><code>verify_rules</code>: recomputes the metrics for sampled rules directly from the matrix and asserts equality, a guard against version or setting errors.</li>
+<li><code>compare_miners</code> (step 13): reports whether Apriori and FP-Growth returned identical itemsets and supports.</li>
+<li><code>save_results</code> (step 14): writes the CSV and JSON files into <code>results/</code>.</li>
+</ul>
+<h3>Reading the output</h3>
+<p>The console prints a cleaning log (rows left after each step), the subset size, whether both algorithms agree, the number of rules, the ten highest-lift rules (after a <code>min_lift</code> filter), and a table of itemset and rule counts for each support threshold. Support of 0.02 means "in 2% of the invoices of the subset".</p>
+<details class="math-detail"><summary>Advanced: the graph script</summary>
+<p><code>generate_graphs.py</code> runs the pipeline, then draws the eight figures with Matplotlib and Seaborn and writes the numbers shown on this page to <code>assets/data/results_summary.js</code>. Its source:</p>
+<div class="codewrap"><button class="copy" type="button">Copy</button><pre><code>&quot;&quot;&quot;
+generate_graphs.py
+==================
+Reproduces the eight data-based graphs used on the website, from the real
+UCI Online Retail dataset. All plotted numbers are computed here; none are hard-coded.
+
+    python generate_graphs.py                       # uses data/online_retail.xlsx
+    python generate_graphs.py --data path/to/file   # custom location
+    python generate_graphs.py --top-n 150 --min-support 0.015
+
+Outputs
+    assets/images/*.png                   the eight graphs
+    assets/data/results_summary.js/.json  the actual numbers + takeaways shown on the website
+    results/*.csv                         itemsets, rules, threshold analysis (via the pipeline)
+
+The data preparation and mining live in association_rules_pipeline.py (Chapter 10 of the
+website), so the website, the graphs and the CSV files all come from the same code path.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+import association_rules_pipeline as arl
+
+# ---- visual style: validated categorical slots 1-3 (blue, orange, aqua), light surface ----
+SURFACE, INK, INK2, GRID = &quot;#fcfcfb&quot;, &quot;#0b0b0b&quot;, &quot;#52514e&quot;, &quot;#e3e2de&quot;
+BLUE, ORANGE, AQUA = &quot;#2a78d6&quot;, &quot;#eb6834&quot;, &quot;#1baf7a&quot;
+SIZE_COLORS = {1: BLUE, 2: ORANGE, 3: AQUA, 4: &quot;#6250d6&quot;}
+
+plt.rcParams.update({
+    &quot;figure.facecolor&quot;: SURFACE, &quot;axes.facecolor&quot;: SURFACE, &quot;savefig.facecolor&quot;: SURFACE,
+    &quot;axes.edgecolor&quot;: GRID, &quot;axes.labelcolor&quot;: INK2, &quot;xtick.color&quot;: INK2, &quot;ytick.color&quot;: INK2,
+    &quot;text.color&quot;: INK, &quot;axes.titlecolor&quot;: INK, &quot;axes.titlesize&quot;: 14, &quot;axes.titleweight&quot;: &quot;bold&quot;,
+    &quot;axes.labelsize&quot;: 11, &quot;font.size&quot;: 10, &quot;axes.spines.top&quot;: False, &quot;axes.spines.right&quot;: False,
+    &quot;axes.grid&quot;: True, &quot;grid.color&quot;: GRID, &quot;grid.linewidth&quot;: 0.8, &quot;axes.axisbelow&quot;: True,
+    &quot;font.family&quot;: &quot;DejaVu Sans&quot;,
+})
+
+
+def settings_note(cfg, n_tx, n_items):
+    country = cfg.country or &quot;all countries&quot;
+    return (f&quot;Subset: {country} · {n_tx:,} invoices · top {n_items} products · &quot;
+            f&quot;min support = {cfg.min_support:g}&quot;)
+
+
+def footer(fig, text):
+    fig.text(0.01, 0.01, text, fontsize=8.5, color=INK2, ha=&quot;left&quot;, va=&quot;bottom&quot;)
+
+
+def short(label, n=34):
+    return label if len(label) &lt;= n else label[: n - 1] + &quot;…&quot;
+
+
+def save(fig, out_dir, name):
+    path = Path(out_dir) / name
+    fig.savefig(path, dpi=180, bbox_inches=&quot;tight&quot;)
+    plt.close(fig)
+    print(f&quot;  saved {path}&quot;)
+
+
+def itemset_table(freq, labels):
+    t = freq.copy()
+    t[&quot;size&quot;] = t[&quot;itemsets&quot;].map(len)
+    t[&quot;label&quot;] = t[&quot;itemsets&quot;].map(lambda s: arl.fmt_itemset(s, labels))
+    return t
+
+
+def rule_text(r, labels):
+    return f&quot;{arl.fmt_itemset(r[&#x27;antecedents&#x27;], labels)} → {arl.fmt_itemset(r[&#x27;consequents&#x27;], labels)}&quot;
+
+
+# ------------------------------------------------------------------ graph 1
+def graph1(res, out_dir):
+    d, labels, cfg = res[&quot;basket_df&quot;], res[&quot;labels&quot;], res[&quot;cfg&quot;]
+    n = len(d)
+    counts = d.sum().sort_values(ascending=False).head(15)         # invoices containing each item
+    fig, ax = plt.subplots(figsize=(11, 7))
+    y = np.arange(len(counts))[::-1]
+    ax.barh(y, counts.values, color=BLUE, height=0.7)
+    ax.set_yticks(y, [short(labels[c]) for c in counts.index])
+    for yi, v in zip(y, counts.values):
+        ax.text(v + counts.max() * 0.01, yi, f&quot;{int(v):,}  (support {v / n:.3f})&quot;,
+                va=&quot;center&quot;, fontsize=9, color=INK)
+    ax.set_xlim(0, counts.max() * 1.22)
+    ax.set_xlabel(&quot;Number of distinct invoices containing the product&quot;)
+    ax.set_ylabel(&quot;Product&quot;)
+    ax.set_title(&quot;Graph 1 - Most Frequently Purchased Products (invoice counts)&quot;)
+    ax.grid(axis=&quot;y&quot;, visible=False)
+    footer(fig, settings_note(cfg, n, d.shape[1]) + &quot; · each product counted once per invoice&quot;)
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    save(fig, out_dir, &quot;association-item-frequency.png&quot;)
+    top = counts.index[0]
+    return [
+        f&quot;The most frequent product, {labels[top]}, appears in {int(counts.iloc[0]):,} of {n:,} invoices &quot;
+        f&quot;(support {counts.iloc[0] / n:.3f}).&quot;,
+        f&quot;The 15th most frequent product still appears in {int(counts.iloc[-1]):,} invoices &quot;
+        f&quot;(support {counts.iloc[-1] / n:.3f}).&quot;,
+        &quot;Counts are invoices containing the product, not units sold.&quot;,
+    ], {&quot;top_product&quot;: labels[top], &quot;top_count&quot;: int(counts.iloc[0])}
+
+
+# ------------------------------------------------------------------ graph 2
+def graph2(res, out_dir):
+    labels, cfg = res[&quot;labels&quot;], res[&quot;cfg&quot;]
+    t = itemset_table(res[&quot;fpgrowth&quot;], labels).sort_values(&quot;support&quot;, ascending=False)
+    singles = t[t[&quot;size&quot;] == 1].head(4)
+    pairs = t[t[&quot;size&quot;] == 2].head(4)
+    triples = t[t[&quot;size&quot;] == 3].head(2)
+    sel = pd.concat([singles, pairs, triples])
+    # check the anti-monotone property on the real numbers
+    sup1 = {next(iter(s)): v for s, v in zip(t[t[&quot;size&quot;] == 1][&quot;itemsets&quot;], t[t[&quot;size&quot;] == 1][&quot;support&quot;])}
+    for _, r in sel[sel[&quot;size&quot;] &gt; 1].iterrows():
+        assert r[&quot;support&quot;] &lt;= min(sup1[i] for i in r[&quot;itemsets&quot;]) + 1e-12, &quot;anti-monotone check failed&quot;
+    fig, ax = plt.subplots(figsize=(11, 0.55 * len(sel) + 2.8))
+    y = np.arange(len(sel))[::-1]
+    colors = [SIZE_COLORS[s] for s in sel[&quot;size&quot;]]
+    ax.barh(y, sel[&quot;support&quot;], color=colors, height=0.7)
+    ax.set_yticks(y, [short(l, 60) for l in sel[&quot;label&quot;]])
+    for yi, v in zip(y, sel[&quot;support&quot;]):
+        ax.text(v + sel[&quot;support&quot;].max() * 0.01, yi, f&quot;{v:.4f}&quot;, va=&quot;center&quot;, fontsize=9)
+    ax.set_xlim(0, sel[&quot;support&quot;].max() * 1.15)
+    ax.set_xlabel(&quot;Support (share of invoices containing every item in the itemset)&quot;)
+    ax.set_ylabel(&quot;Itemset&quot;)
+    ax.set_title(&quot;Graph 2 - Support of Single Items vs Multi-Item Itemsets&quot;)
+    ax.grid(axis=&quot;y&quot;, visible=False)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=SIZE_COLORS[s]) for s in sorted(sel[&quot;size&quot;].unique())]
+    ax.legend(handles, [f&quot;{s}-item itemsets&quot; for s in sorted(sel[&quot;size&quot;].unique())],
+              loc=&quot;lower right&quot;, frameon=False)
+    footer(fig, settings_note(cfg, len(res[&quot;basket_df&quot;]), res[&quot;basket_df&quot;].shape[1])
+           + &quot; · selection: highest-support itemsets of each size&quot;)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    save(fig, out_dir, &quot;association-itemset-support.png&quot;)
+    tk = []
+    if len(singles) and len(pairs):
+        tk.append(f&quot;The top single item has support {singles[&#x27;support&#x27;].iloc[0]:.4f}; the top pair has &quot;
+                  f&quot;{pairs[&#x27;support&#x27;].iloc[0]:.4f}.&quot;)
+    tk.append(&quot;Every displayed multi-item itemset has support no larger than any of its own items &quot;
+              &quot;(checked in code).&quot;)
+    if len(triples):
+        tk.append(f&quot;Three-item itemsets are rarer still, at most {triples[&#x27;support&#x27;].iloc[0]:.4f}.&quot;)
+    return tk, {}
+
+
+# ------------------------------------------------------------------ graphs 3 &amp; 4
+def itemset_chart(res, freq, out_dir, fname, title, algo):
+    labels, cfg = res[&quot;labels&quot;], res[&quot;cfg&quot;]
+    t = itemset_table(freq, labels)
+    multi = t[t[&quot;size&quot;] &gt;= 2].sort_values([&quot;support&quot;, &quot;size&quot;], ascending=False).head(15)
+    fig, ax = plt.subplots(figsize=(11, 7.2))
+    if multi.empty:
+        ax.text(0.5, 0.5, f&quot;No itemsets with 2+ items reach min support {cfg.min_support:g}.\n&quot;
+                          &quot;Lower --min-support or raise --top-n.&quot;, ha=&quot;center&quot;, va=&quot;center&quot;, fontsize=12)
+        ax.set_axis_off()
+    else:
+        y = np.arange(len(multi))[::-1]
+        ax.barh(y, multi[&quot;support&quot;], color=[SIZE_COLORS[s] for s in multi[&quot;size&quot;]], height=0.7)
+        ax.set_yticks(y, [short(l, 62) for l in multi[&quot;label&quot;]])
+        for yi, v in zip(y, multi[&quot;support&quot;]):
+            ax.text(v + multi[&quot;support&quot;].max() * 0.01, yi, f&quot;{v:.4f}&quot;, va=&quot;center&quot;, fontsize=9)
+        ax.axvline(cfg.min_support, color=INK2, linestyle=&quot;--&quot;, linewidth=1.2)
+        ax.text(cfg.min_support, len(multi) - 0.35, f&quot; min support = {cfg.min_support:g}&quot;,
+                fontsize=9, color=INK2, va=&quot;bottom&quot;)
+        ax.set_xlim(0, multi[&quot;support&quot;].max() * 1.15)
+        sizes = sorted(multi[&quot;size&quot;].unique())
+        ax.legend([plt.Rectangle((0, 0), 1, 1, color=SIZE_COLORS[s]) for s in sizes],
+                  [f&quot;{s}-item itemsets&quot; for s in sizes], loc=&quot;lower right&quot;, frameon=False)
+    ax.set_xlabel(&quot;Support (share of invoices)&quot;)
+    ax.set_ylabel(&quot;Frequent itemset&quot;)
+    ax.set_title(title)
+    ax.grid(axis=&quot;y&quot;, visible=False)
+    n_total = len(freq)
+    footer(fig, settings_note(cfg, len(res[&quot;basket_df&quot;]), res[&quot;basket_df&quot;].shape[1])
+           + f&quot; · {algo} found {n_total:,} frequent itemsets in total; chart shows the top 15 with 2+ items&quot;)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    save(fig, out_dir, fname)
+    return multi, t
+
+
+def graph3(res, out_dir):
+    multi, t = itemset_chart(res, res[&quot;apriori&quot;], out_dir, &quot;association-apriori-itemsets.png&quot;,
+                             &quot;Graph 3 - Frequent Itemsets Found by Apriori&quot;, &quot;Apriori&quot;)
+    counts = t[&quot;size&quot;].value_counts().sort_index()
+    tk = [f&quot;Apriori returned {len(t):,} frequent itemsets: &quot; +
+          &quot;, &quot;.join(f&quot;{int(c):,} of size {int(s)}&quot; for s, c in counts.items()) + &quot;.&quot;,
+          f&quot;Runtime on this subset: {res[&#x27;comparison&#x27;][&#x27;apriori_seconds&#x27;]} s.&quot;]
+    if not multi.empty:
+        tk.append(f&quot;The strongest multi-item itemset has support {multi[&#x27;support&#x27;].iloc[0]:.4f}.&quot;)
+    return tk, {}
+
+
+def graph4(res, out_dir):
+    multi, t = itemset_chart(res, res[&quot;fpgrowth&quot;], out_dir, &quot;association-fpgrowth-itemsets.png&quot;,
+                             &quot;Graph 4 - Frequent Itemsets Found by FP-Growth&quot;, &quot;FP-Growth&quot;)
+    c = res[&quot;comparison&quot;]
+    if c[&quot;same_itemsets&quot;] and c[&quot;same_supports&quot;]:
+        same = &quot;FP-Growth and Apriori returned exactly the same itemsets with identical supports.&quot;
+    else:
+        same = (f&quot;The two algorithms DIFFER ({c[&#x27;only_in_apriori&#x27;]} only in Apriori, &quot;
+                f&quot;{c[&#x27;only_in_fpgrowth&#x27;]} only in FP-Growth) - investigate before trusting results.&quot;)
+    tk = [same,
+          f&quot;FP-Growth took {c[&#x27;fpgrowth_seconds&#x27;]} s versus {c[&#x27;apriori_seconds&#x27;]} s for Apriori on this subset.&quot;]
+    return tk, {&quot;algorithms_agree&quot;: bool(c[&quot;same_itemsets&quot;] and c[&quot;same_supports&quot;])}
+
+
+# ------------------------------------------------------------------ graphs 5 &amp; 6
+def _annotate_rules(ax, rules, xcol, ycol, labels):
+    picks = []
+    for name, idx in ((&quot;highest lift&quot;, rules[&quot;lift&quot;].idxmax()),
+                      (&quot;highest confidence&quot;, rules[&quot;confidence&quot;].idxmax()),
+                      (&quot;highest support&quot;, rules[&quot;support&quot;].idxmax())):
+        if idx not in [p[1] for p in picks]:
+            picks.append((name, idx))
+    offsets = [(-120, 28), (-30, -55), (40, 35)]
+    for (name, idx), off in zip(picks, offsets):
+        r = rules.loc[idx]
+        ax.annotate(f&quot;{name}:\n{short(rule_text(r, labels), 48)}&quot;, (r[xcol], r[ycol]),
+                    xytext=off, textcoords=&quot;offset points&quot;, fontsize=8.2, color=INK,
+                    arrowprops=dict(arrowstyle=&quot;-&quot;, color=INK2, lw=0.8),
+                    bbox=dict(boxstyle=&quot;round,pad=0.25&quot;, fc=SURFACE, ec=GRID))
+    return picks
+
+
+def _no_rules(out_dir, fname, title, cfg):
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.text(0.5, 0.5, &quot;No rules met the thresholds.\nLower --min-support or --min-confidence.&quot;,
+            ha=&quot;center&quot;, va=&quot;center&quot;, fontsize=12)
+    ax.set_axis_off(); ax.set_title(title)
+    save(fig, out_dir, fname)
+
+
+def graph5(res, out_dir):
+    rules, labels, cfg = res[&quot;rules&quot;], res[&quot;labels&quot;], res[&quot;cfg&quot;]
+    title = &quot;Graph 5 - Rule Confidence vs Lift (point size = support)&quot;
+    if rules.empty:
+        _no_rules(out_dir, &quot;association-confidence-lift.png&quot;, title, cfg)
+        return [&quot;No rules were generated with the current thresholds.&quot;], {}
+    fig, ax = plt.subplots(figsize=(11, 7))
+    sizes = 40 + 2600 * rules[&quot;support&quot;]
+    ax.scatter(rules[&quot;confidence&quot;], rules[&quot;lift&quot;], s=sizes, c=BLUE, alpha=0.6,
+               edgecolors=SURFACE, linewidths=1.5)
+    ax.axhline(1.0, color=ORANGE, linewidth=1.8)
+    ax.text(1, 1.0, &quot;lift = 1 (independence) &quot;, color=ORANGE, va=&quot;top&quot;, ha=&quot;right&quot;, fontsize=9,
+            transform=ax.get_yaxis_transform())
+    _annotate_rules(ax, rules, &quot;confidence&quot;, &quot;lift&quot;, labels)
+    ax.set_xlabel(&quot;Confidence P(consequent | antecedent)&quot;)
+    ax.set_ylabel(&quot;Lift&quot;)
+    ax.set_title(title)
+    ax.margins(x=0.12, y=0.18)
+    n_above = int((rules[&quot;lift&quot;] &gt; 1).sum())
+    footer(fig, settings_note(cfg, len(res[&quot;basket_df&quot;]), res[&quot;basket_df&quot;].shape[1])
+           + f&quot; · min confidence = {cfg.min_confidence:g} · {len(rules):,} rules&quot;)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    save(fig, out_dir, &quot;association-confidence-lift.png&quot;)
+    return [f&quot;{n_above:,} of {len(rules):,} rules ({100 * n_above / len(rules):.1f}%) have lift above 1.&quot;,
+            f&quot;Lift ranges from {rules[&#x27;lift&#x27;].min():.2f} to {rules[&#x27;lift&#x27;].max():.2f}; &quot;
+            f&quot;confidence from {rules[&#x27;confidence&#x27;].min():.2f} to {rules[&#x27;confidence&#x27;].max():.2f}.&quot;,
+            &quot;A rule can have high confidence and lift close to 1 when its consequent is simply popular.&quot;], {
+        &quot;rules_total&quot;: int(len(rules)), &quot;rules_lift_gt1&quot;: n_above}
+
+
+def graph6(res, out_dir):
+    rules, labels, cfg = res[&quot;rules&quot;], res[&quot;labels&quot;], res[&quot;cfg&quot;]
+    title = &quot;Graph 6 - Rule Support vs Confidence (colour = lift above/below 1)&quot;
+    if rules.empty:
+        _no_rules(out_dir, &quot;association-support-confidence.png&quot;, title, cfg)
+        return [&quot;No rules were generated with the current thresholds.&quot;], {}
+    fig, ax = plt.subplots(figsize=(11, 7))
+    pos = rules[&quot;lift&quot;] &gt; 1
+    for mask, color, name in ((pos, BLUE, &quot;lift &gt; 1&quot;), (~pos, ORANGE, &quot;lift ≤ 1&quot;)):
+        if mask.any():
+            ax.scatter(rules.loc[mask, &quot;support&quot;], rules.loc[mask, &quot;confidence&quot;],
+                       s=60 + 12 * rules.loc[mask, &quot;lift&quot;] ** 2, c=color, alpha=0.6,
+                       edgecolors=SURFACE, linewidths=1.5, label=name)
+    ax.axvline(cfg.min_support, color=INK2, linestyle=&quot;--&quot;, linewidth=1.1)
+    ax.axhline(cfg.min_confidence, color=INK2, linestyle=&quot;:&quot;, linewidth=1.1)
+    ax.text(cfg.min_support, ax.get_ylim()[0], f&quot; min support {cfg.min_support:g}&quot;, fontsize=8.5,
+            color=INK2, va=&quot;bottom&quot;)
+    ax.text(ax.get_xlim()[1], cfg.min_confidence, f&quot;min confidence {cfg.min_confidence:g} &quot;,
+            fontsize=8.5, color=INK2, ha=&quot;right&quot;, va=&quot;bottom&quot;)
+    _annotate_rules(ax, rules, &quot;support&quot;, &quot;confidence&quot;, labels)
+    ax.set_xlabel(&quot;Support P(antecedent ∪ consequent)&quot;)
+    ax.set_ylabel(&quot;Confidence P(consequent | antecedent)&quot;)
+    ax.set_title(title)
+    ax.legend(loc=&quot;lower right&quot;, frameon=False, title=&quot;point size grows with lift&quot;)
+    ax.margins(x=0.1, y=0.12)
+    footer(fig, settings_note(cfg, len(res[&quot;basket_df&quot;]), res[&quot;basket_df&quot;].shape[1])
+           + f&quot; · min confidence = {cfg.min_confidence:g} · {len(rules):,} rules&quot;)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    save(fig, out_dir, &quot;association-support-confidence.png&quot;)
+    top_conf = rules.loc[rules[&quot;confidence&quot;].idxmax()]
+    return [f&quot;Rule support spans {rules[&#x27;support&#x27;].min():.4f} to {rules[&#x27;support&#x27;].max():.4f}; &quot;
+            f&quot;all rules sit at or above the support and confidence thresholds.&quot;,
+            f&quot;The highest-confidence rule ({top_conf[&#x27;confidence&#x27;]:.2f}) has support {top_conf[&#x27;support&#x27;]:.4f}.&quot;,
+            &quot;Rules with the highest confidence tend to cover fewer invoices than the most common ones &quot;
+            &quot;(compare the points on the right with those at the top).&quot;], {}
+
+
+# ------------------------------------------------------------------ graph 7
+def graph7(res, out_dir, top_k=20):
+    rules, labels, cfg = res[&quot;rules&quot;], res[&quot;labels&quot;], res[&quot;cfg&quot;]
+    title = &quot;Graph 7 - Heatmap of the Highest-Lift Rules&quot;
+    if rules.empty:
+        _no_rules(out_dir, &quot;association-rule-heatmap.png&quot;, title, cfg)
+        return [&quot;No rules were generated with the current thresholds.&quot;], {}
+    pool = rules[(rules[&quot;lift&quot;] &gt; 1) &amp; (rules[&quot;antecedents&quot;].map(len) == 1) &amp; (rules[&quot;consequents&quot;].map(len) == 1)]
+    if pool.empty:
+        pool = rules
+    sel = pool.sort_values([&quot;lift&quot;, &quot;confidence&quot;], ascending=False).head(top_k).copy()
+    sel[&quot;A&quot;] = sel[&quot;antecedents&quot;].map(lambda s: short(arl.fmt_itemset(s, labels), 30))
+    sel[&quot;C&quot;] = sel[&quot;consequents&quot;].map(lambda s: short(arl.fmt_itemset(s, labels), 30))
+    pivot = sel.pivot_table(index=&quot;A&quot;, columns=&quot;C&quot;, values=&quot;lift&quot;, aggfunc=&quot;max&quot;)
+    fig, ax = plt.subplots(figsize=(max(9, 0.95 * pivot.shape[1] + 5), max(6, 0.6 * pivot.shape[0] + 3.5)))
+    sns.heatmap(pivot, annot=True, fmt=&quot;.2f&quot;, cmap=&quot;Blues&quot;, linewidths=2, linecolor=SURFACE,
+                cbar_kws={&quot;label&quot;: &quot;Lift&quot;}, mask=pivot.isna(), ax=ax, annot_kws={&quot;fontsize&quot;: 9})
+    ax.set_facecolor(&quot;#ecebe7&quot;)
+    ax.set_xlabel(&quot;Consequent (item that appears with it)&quot;)
+    ax.set_ylabel(&quot;Antecedent (item already in basket)&quot;)
+    ax.set_title(title)
+    plt.setp(ax.get_xticklabels(), rotation=40, ha=&quot;right&quot;)
+    ax.grid(False)
+    footer(fig, f&quot;Selection: the {len(sel)} highest-lift single-item rules with lift &gt; 1, support ≥ &quot;
+                f&quot;{cfg.min_support:g}, confidence ≥ {cfg.min_confidence:g} · grey cells = rule not selected&quot;)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    save(fig, out_dir, &quot;association-rule-heatmap.png&quot;)
+    best = sel.iloc[0]
+    return [f&quot;The highest lift shown is {best[&#x27;lift&#x27;]:.2f} for {rule_text(best, labels)}.&quot;,
+            f&quot;The heatmap shows {len(sel)} rules over {pivot.shape[0]} antecedents and {pivot.shape[1]} consequents.&quot;,
+            &quot;Grey cells are rules that were not selected, not rules that were tested and found absent.&quot;], {}
+
+
+# ------------------------------------------------------------------ graph 8
+def graph8(res, out_dir):
+    th, cfg = res[&quot;thresholds&quot;].sort_values(&quot;min_support&quot;), res[&quot;cfg&quot;]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.6))
+    for ax, col, color, ylab, ttl in (
+        (axes[0], &quot;frequent_itemsets&quot;, BLUE, &quot;Number of frequent itemsets&quot;, &quot;Frequent itemsets&quot;),
+        (axes[1], &quot;rules&quot;, ORANGE, f&quot;Number of rules (confidence ≥ {cfg.min_confidence:g})&quot;, &quot;Association rules&quot;),
+    ):
+        ax.plot(th[&quot;min_support&quot;], th[col], color=color, marker=&quot;o&quot;, markersize=8, linewidth=2,
+                markeredgecolor=SURFACE, markeredgewidth=2)
+        for x, v in zip(th[&quot;min_support&quot;], th[col]):
+            ax.annotate(f&quot;{int(v):,}&quot;, (x, v), xytext=(0, 9), textcoords=&quot;offset points&quot;,
+                        ha=&quot;center&quot;, fontsize=9)
+        if (th[col] &gt; 0).all() and th[col].max() / max(th[col].min(), 1) &gt; 50:
+            ax.set_yscale(&quot;log&quot;)
+            ylab += &quot; (log scale)&quot;
+        ax.set_xticks(th[&quot;min_support&quot;], [f&quot;{v:g}&quot; for v in th[&quot;min_support&quot;]], rotation=0)
+        ax.set_xlabel(&quot;Minimum support threshold&quot;)
+        ax.set_ylabel(ylab)
+        ax.set_title(ttl, fontsize=12)
+        ax.margins(y=0.15)
+    fig.suptitle(&quot;Graph 8 - How the Minimum Support Threshold Changes the Results&quot;,
+                 fontsize=14, fontweight=&quot;bold&quot;, x=0.01, ha=&quot;left&quot;)
+    footer(fig, settings_note(cfg, len(res[&quot;basket_df&quot;]), res[&quot;basket_df&quot;].shape[1])
+           + &quot; · same baskets at every threshold · FP-Growth&quot;)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.95))
+    save(fig, out_dir, &quot;association-support-threshold-analysis.png&quot;)
+    lo, hi = th.iloc[0], th.iloc[-1]
+    return [f&quot;At min support {lo[&#x27;min_support&#x27;]:g}: {int(lo[&#x27;frequent_itemsets&#x27;]):,} itemsets and &quot;
+            f&quot;{int(lo[&#x27;rules&#x27;]):,} rules; at {hi[&#x27;min_support&#x27;]:g}: {int(hi[&#x27;frequent_itemsets&#x27;]):,} &quot;
+            f&quot;itemsets and {int(hi[&#x27;rules&#x27;]):,} rules.&quot;,
+            &quot;Counts never increase as the threshold rises (a higher threshold keeps a subset of the itemsets).&quot;
+            if (th[&quot;frequent_itemsets&quot;].diff().dropna() &lt;= 0).all() else
+            &quot;Unexpected: itemset counts are not monotonic - check the inputs.&quot;,
+            &quot;FP-Growth runtimes per threshold are saved in results/threshold_analysis.csv.&quot;], {}
+
+
+# ------------------------------------------------------------------ main
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=&quot;Generate the eight association-rule graphs&quot;)
+    ap.add_argument(&quot;--images-dir&quot;, default=&quot;assets/images&quot;)
+    ap.add_argument(&quot;--summary-dir&quot;, default=&quot;assets/data&quot;)
+    args, rest = ap.parse_known_args(argv)
+    cfg = arl.parse_args(rest)
+
+    res = arl.run_pipeline(cfg)
+    arl.save_results(res)
+
+    out_dir = Path(args.images_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    print(&quot;\nGenerating graphs ...&quot;)
+    graphs = {}
+    for key, fn in ((&quot;g1&quot;, graph1), (&quot;g2&quot;, graph2), (&quot;g3&quot;, graph3), (&quot;g4&quot;, graph4),
+                    (&quot;g5&quot;, graph5), (&quot;g6&quot;, graph6), (&quot;g7&quot;, graph7), (&quot;g8&quot;, graph8)):
+        takeaways, extra = fn(res, out_dir)
+        graphs[key] = {&quot;takeaways&quot;: takeaways, **extra}
+
+    n_tx, n_items = res[&quot;basket_df&quot;].shape
+    summary = {
+        &quot;settings&quot;: {&quot;country&quot;: cfg.country or &quot;all countries&quot;, &quot;top_n_products&quot;: cfg.top_n_products,
+                     &quot;min_basket_size&quot;: cfg.min_basket_size, &quot;min_support&quot;: cfg.min_support,
+                     &quot;min_confidence&quot;: cfg.min_confidence, &quot;max_itemset_len&quot;: cfg.max_itemset_len,
+                     &quot;threshold_grid&quot;: cfg.threshold_grid},
+        &quot;dataset&quot;: res[&quot;info&quot;], &quot;cleaning&quot;: res[&quot;clean_log&quot;], &quot;subset&quot;: res[&quot;basket_meta&quot;],
+        &quot;basket&quot;: {&quot;transactions&quot;: int(n_tx), &quot;products&quot;: int(n_items)},
+        &quot;comparison&quot;: res[&quot;comparison&quot;], &quot;rules_generated&quot;: int(len(res[&quot;rules&quot;])),
+        &quot;rules_verified_against_matrix&quot;: res[&quot;rules_verified&quot;],
+        &quot;thresholds&quot;: res[&quot;thresholds&quot;].to_dict(orient=&quot;records&quot;),
+        &quot;graphs&quot;: graphs,
+    }
+    sd = Path(args.summary_dir); sd.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(summary, indent=2, default=str)
+    (sd / &quot;results_summary.json&quot;).write_text(text)
+    # a .js copy lets the page read the numbers even when opened straight from disk (file://)
+    (sd / &quot;results_summary.js&quot;).write_text(&quot;window.ARL_RESULTS = &quot; + text + &quot;;\n&quot;)
+    print(f&quot;\nDone. Website data written to {sd}/results_summary.js&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre></div></details>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 11 ====================== -->
+<section class="chapter" id="ch11">
+<span class="chap-num">Chapter 11</span>
+<h2>Real-World Applications</h2>
+<div class="prose">
+<div class="box warning"><span class="tag">Read first</span><p>In every application below, a discovered rule is a <em>lead to investigate</em>, not proof of causation and not an automatic business decision. Test it, for example with an experiment, before acting.</p></div>
+<div class="table-wrap"><table><thead><tr><th>Application</th><th>Benefit</th><th>Limitation</th><th>How associations can mislead</th></tr></thead><tbody>
+<tr><td>Market basket analysis</td><td>Shows which products share baskets</td><td>Only sees what was bought, not what customers wanted</td><td>Popular items appear in many rules simply because they are everywhere</td></tr>
+<tr><td>Product recommendations</td><td>Simple, explainable "bought together" suggestions</td><td>No personalisation; weak for new or rare items</td><td>Recommends obvious best-sellers; confounded by promotions</td></tr>
+<tr><td>Cross-selling and upselling</td><td>Identifies add-on candidates</td><td>Co-purchase is not willingness to buy an add-on</td><td>Items bought together because of a bundle offer or a shared occasion</td></tr>
+<tr><td>Store layout planning</td><td>Informs placement of related products</td><td>Layout changes shopper behaviour, so old data may not apply</td><td>Existing shelf placement itself may have created the association</td></tr>
+<tr><td>E-commerce bundling</td><td>Suggests candidate bundles</td><td>Bundles change margins and demand</td><td>Items bought together by different customer types in one invoice (e.g. wholesale buyers)</td></tr>
+<tr><td>Website clickstream analysis</td><td>Finds pages often visited in the same session</td><td>Sessions are noisy; order of visits is ignored</td><td>Navigation menus drive co-visits; bots add spurious patterns</td></tr>
+<tr><td>Healthcare co-occurrence</td><td>Highlights diagnoses, prescriptions or symptoms that appear together</td><td>Needs clinical expertise; privacy-sensitive; confounding by age and severity</td><td>Co-occurrence may reflect a shared cause or coding practice, not a clinical relationship</td></tr>
+<tr><td>Fraud investigation (pattern aid)</td><td>Surfaces unusual combinations for analysts to review</td><td>Fraud is rare, so thresholds hide it; fraudsters adapt</td><td>Legitimate behaviour can look suspicious; never an accusation on its own</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 12 ====================== -->
+<section class="chapter" id="ch12">
+<span class="chap-num">Chapter 12</span>
+<h2>Common Mistakes</h2>
+<div class="prose">
+<div class="table-wrap"><table><thead><tr><th>Mistake</th><th>Short example</th><th>Practical correction</th></tr></thead><tbody>
+<tr><td>Treating rows as transactions</td><td>Each invoice line becomes a "basket" of one item; no pairs exist</td><td>Group by <code>InvoiceNo</code> before encoding</td></tr>
+<tr><td>Cancelled orders and returns without a policy</td><td>An invoice starting with "C" counted as a purchase</td><td>State a rule (exclude them or analyse separately) and log it</td></tr>
+<tr><td>Not removing missing identifiers</td><td>Rows with no <code>InvoiceNo</code> end up in one giant basket</td><td>Drop rows missing the invoice or product code</td></tr>
+<tr><td>Quantities instead of presence</td><td>Bread bought 12 times counts as 12</td><td>Use a binary matrix; deduplicate (invoice, product)</td></tr>
+<tr><td>Support mistaken for confidence</td><td>"Support 0.05 means 5% of Bread buyers also buy Milk"</td><td>Support is relative to all baskets; confidence is relative to the antecedent's baskets</td></tr>
+<tr><td>High confidence = strong association</td><td>Eggs → Milk confidence 0.75 but lift 1.0 in the toy data</td><td>Always check lift, leverage or conviction</td></tr>
+<tr><td>Ignoring item popularity</td><td>Best-sellers appear in all the top rules</td><td>Compare with the consequent's own support; examine lift</td></tr>
+<tr><td>Support too high or too low</td><td>0.5 returns only singletons; 0.0001 returns millions of itemsets</td><td>Scan several thresholds (see Graph 8) and inspect counts and runtime</td></tr>
+<tr><td>Too many redundant rules</td><td>A → B and B → A, plus longer variants adding nothing</td><td>Filter by lift, deduplicate mirrors, prefer shorter rules</td></tr>
+<tr><td>Reading rules as causal</td><td>"Buying Bread makes people buy Milk"</td><td>Say "appear together"; test causal claims with experiments</td></tr>
+<tr><td>Comparing different subsets</td><td>Support from UK-only data compared with support from all countries</td><td>Use one documented subset and denominator for all comparisons</td></tr>
+<tr><td>Ignoring preprocessing and thresholds</td><td>Results quoted without saying what was filtered</td><td>Record cleaning steps, subset and thresholds with every result</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<!-- ====================== CHAPTER 13 ====================== -->
+<section class="chapter" id="ch13">
+<span class="chap-num">Chapter 13</span>
+<h2>Interview Questions and Revision Notes</h2>
+<div class="prose">
+<details><summary>1. What is association rule learning?</summary><p>An unsupervised technique that finds rules of the form A → B describing items that occur together in transactions, based on measures such as support, confidence and lift.</p></details>
+<details><summary>2. What is market basket analysis?</summary><p>Applying association rules to retail transactions to find products frequently bought together.</p></details>
+<details><summary>3. What are a transaction and an itemset?</summary><p>A transaction is the set of items in one purchase (e.g. one invoice). An itemset is any set of items; order does not matter.</p></details>
+<details><summary>4. Define support.</summary><p>The fraction of transactions containing the itemset: support(A) = count(A) / N. The count is the absolute support.</p></details>
+<details><summary>5. Define confidence. Is it symmetric?</summary><p>confidence(A → B) = support(A ∪ B) / support(A), the proportion of transactions with A that also contain B. It is not symmetric.</p></details>
+<details><summary>6. What does lift tell you?</summary><p>lift = confidence / support(B). Above 1: positive association; 1: independence; below 1: negative association. It corrects for how common B is.</p></details>
+<details><summary>7. What is leverage?</summary><p>support(A ∪ B) − support(A)·support(B): observed minus expected co-occurrence under independence.</p></details>
+<details><summary>8. What is conviction, and when is it infinite?</summary><p>(1 − support(B)) / (1 − confidence). It is infinite when confidence = 1, because the denominator is zero.</p></details>
+<details><summary>9. How does Apriori work?</summary><p>It finds frequent 1-itemsets, then repeatedly joins frequent k-itemsets into (k+1)-candidates, prunes candidates with infrequent subsets, counts the rest and keeps those meeting the minimum support.</p></details>
+<details><summary>10. State the Apriori principle.</summary><p>All subsets of a frequent itemset are frequent; equivalently, any superset of an infrequent itemset is infrequent. It enables pruning.</p></details>
+<details><summary>11. What is an FP-tree and why use FP-Growth?</summary><p>A compact prefix tree of frequency-ordered transactions with a header table. FP-Growth mines it recursively via conditional pattern bases and avoids Apriori-style candidate generation.</p></details>
+<details><summary>12. What is ECLAT and a TID set?</summary><p>ECLAT uses a vertical layout: each item maps to the set of transaction IDs containing it. Support of an itemset is the size of the intersection of those sets.</p></details>
+<details><summary>13. How do minimum support and minimum confidence differ in use?</summary><p>Minimum support filters itemsets (how common); minimum confidence filters rules generated from them (how reliable).</p></details>
+<details><summary>14. Why does rule direction matter?</summary><p>Confidence depends on the antecedent&#x27;s support, so A → B and B → A usually differ even though they share one itemset.</p></details>
+<details><summary>15. Association vs causation?</summary><p>Rules describe co-occurrence in the data. They cannot show that one item causes the other; confounders, promotions or layout may explain them.</p></details>
+<details><summary>16. What are the computational limitations?</summary><p>The number of possible itemsets grows exponentially with items. Apriori&#x27;s candidate generation and repeated scans, FP-Growth&#x27;s memory for large trees, and ECLAT&#x27;s large TID sets can all become costly, especially with low support or dense data.</p></details>
+<details><summary>17. Why can a rule with high confidence be useless?</summary><p>If the consequent is very common, confidence is high by default; lift near 1 reveals this.</p></details>
+<h3>Summary</h3>
+<p>Association rule learning mines frequent itemsets (Apriori, FP-Growth, ECLAT) from binary basket data, then forms rules and ranks them with support, confidence, lift, leverage and conviction. Preprocessing, subset choice and thresholds shape every result, and rules describe co-occurrence, not causation.</p>
+<h3>Formula revision sheet</h3>
+<div class="box formula"><span class="tag">Formulas</span>
+\[ Support(A)=\frac{|\{T: A\subseteq T\}|}{N} \qquad Confidence(A\rightarrow B)=\frac{Support(A\cup B)}{Support(A)} \]
+\[ Lift=\frac{Confidence(A\rightarrow B)}{Support(B)} \qquad Leverage=Support(A\cup B)-Support(A)Support(B) \]
+\[ Conviction=\frac{1-Support(B)}{1-Confidence(A\rightarrow B)} \]</div>
+<h3>Practical workflow checklist</h3>
+<ol>
+<li>Obtain the real dataset and inspect columns, size and missing values.</li>
+<li>Decide and document how to treat cancellations, returns, bad quantities and non-product codes.</li>
+<li>Group rows into transactions by invoice; deduplicate items within an invoice.</li>
+<li>Choose and document a subset (country, products, minimum basket size) if needed.</li>
+<li>Build the binary basket matrix.</li>
+<li>Mine frequent itemsets at a stated minimum support; try several thresholds.</li>
+<li>Generate rules at a stated minimum confidence.</li>
+<li>Rank and filter with lift, leverage, conviction and support; remove redundancy.</li>
+<li>Inspect rules with domain knowledge; treat them as hypotheses.</li>
+<li>Save results and settings so the analysis can be reproduced.</li>
+</ol>
+</div>
+</section>
+
+<section class="chapter" id="resources">
+<span class="chap-num">Resources</span>
+<h2>Dataset, Code and References</h2>
+<div class="prose">
+<ul>
+<li><a href="https://archive.ics.uci.edu/dataset/352/online+retail" rel="noopener">UCI Online Retail dataset page</a> (licence: CC BY 4.0). Citation: Chen, D. (2015). <em>Online Retail</em> [Dataset]. UCI Machine Learning Repository. Check the dataset page for the current DOI and citation text.</li>
+<li><a href="https://archive.ics.uci.edu/static/public/352/online+retail.zip" rel="noopener">Direct download of the dataset zip</a> (contains the Excel workbook).</li>
+<li><a href="https://rasbt.github.io/mlxtend/" rel="noopener">mlxtend documentation</a> (Apriori, FP-Growth and association rules).</li>
+<li>Agrawal and Srikant (1994), <em>Fast Algorithms for Mining Association Rules</em> (Apriori); Han, Pei and Yin (2000), <em>Mining Frequent Patterns without Candidate Generation</em> (FP-Growth); Zaki (2000), <em>Scalable Algorithms for Association Mining</em> (ECLAT).</li>
+</ul>
+</div>
+</section>
+
+</article>
+</main>
+</div>
+
+<dialog id="lightbox" aria-label="Enlarged graph"><button class="btn" type="button">Close</button><img alt=""></dialog>
+
+<footer class="site">
+<div class="inner">
+<div><h2>GitHub repository</h2><p>Source code and graph-generation scripts: <code>https://github.com/YOUR-USERNAME/association-rule-learning-blog</code><br><small>(Placeholder: replace with your own repository URL before publishing.)</small></p></div>
+<div><h2>Dataset</h2><p><a href="https://archive.ics.uci.edu/static/public/352/online+retail.zip" rel="noopener">Download the UCI Online Retail dataset</a>. To regenerate the graphs, unzip it and save the spreadsheet as <code>data/online_retail.xlsx</code>, or run <code>python download_dataset.py</code>.</p></div>
+<div><h2>About</h2><p>Educational project. Associations shown describe co-occurrence in the data, not causation. Dataset: UCI Machine Learning Repository, CC BY 4.0.</p></div>
+</div>
+</footer>
+</body>
+</html>

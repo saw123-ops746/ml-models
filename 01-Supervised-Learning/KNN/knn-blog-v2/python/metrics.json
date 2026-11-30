@@ -1,0 +1,147 @@
+{
+ "shape": [
+  150,
+  5
+ ],
+ "missing": 0,
+ "counts": {
+  "setosa": 50,
+  "versicolor": 50,
+  "virginica": 50
+ },
+ "med_pl": {
+  "setosa": 1.5,
+  "versicolor": 4.35,
+  "virginica": 5.55
+ },
+ "setosa_pl_max": 1.9,
+ "versi_pl_min": 3.0,
+ "corr_max": [
+  0.962865431402796,
+  "petal length (cm)",
+  "petal width (cm)"
+ ],
+ "corr_min": [
+  -0.11756978413300088,
+  "sepal length (cm)",
+  "sepal width (cm)"
+ ],
+ "query": {
+  "x": 4.9,
+  "y": 1.8,
+  "pred": "virginica",
+  "true": "virginica",
+  "votes": {
+   "virginica": 4,
+   "versicolor": 1
+  },
+  "test_index": 127,
+  "nbrs": [
+   {
+    "species": "virginica",
+    "pl": 4.9,
+    "pw": 1.8,
+    "dist": 0.0
+   },
+   {
+    "species": "virginica",
+    "pl": 4.8,
+    "pw": 1.8,
+    "dist": 0.05678153201638225
+   },
+   {
+    "species": "versicolor",
+    "pl": 4.8,
+    "pw": 1.8,
+    "dist": 0.05678153201638225
+   },
+   {
+    "species": "virginica",
+    "pl": 5.1,
+    "pw": 1.8,
+    "dist": 0.11356306403276373
+   },
+   {
+    "species": "virginica",
+    "pl": 5.0,
+    "pw": 1.9,
+    "dist": 0.14339080795035472
+   }
+  ],
+  "full_pred": "virginica",
+  "features": {
+   "sepal length (cm)": 6.1,
+   "sepal width (cm)": 3.0,
+   "petal length (cm)": 4.9,
+   "petal width (cm)": 1.8
+  }
+ },
+ "k_demo": {
+  "1": [
+   0.992,
+   0.967
+  ],
+  "5": [
+   0.975,
+   0.967
+  ],
+  "15": [
+   0.967,
+   0.933
+  ],
+  "40": [
+   0.967,
+   0.933
+  ]
+ },
+ "best_k": 3,
+ "cv_best": 0.967,
+ "cv_min": 0.892,
+ "cv_max": 0.967,
+ "test_acc": 0.933,
+ "cm": [
+  [
+   10,
+   0,
+   0
+  ],
+  [
+   0,
+   10,
+   0
+  ],
+  [
+   0,
+   2,
+   8
+  ]
+ ],
+ "n_test": 30,
+ "report": {
+  "setosa": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1-score": 1.0,
+   "support": 10
+  },
+  "versicolor": {
+   "precision": 0.833,
+   "recall": 1.0,
+   "f1-score": 0.909,
+   "support": 10
+  },
+  "virginica": {
+   "precision": 1.0,
+   "recall": 0.8,
+   "f1-score": 0.889,
+   "support": 10
+  },
+  "macro avg": {
+   "precision": 0.944,
+   "recall": 0.933,
+   "f1-score": 0.933,
+   "support": 30
+  }
+ },
+ "train_acc": 0.958
+}

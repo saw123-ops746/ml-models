@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear Regression in Machine Learning: From Fundamentals to Python Implementation</title>
+<meta name="description" content="A beginner-friendly guide to Linear Regression: the equation, best-fit line, MSE, RMSE, R², and a complete Python implementation with scikit-learn.">
+<meta property="og:title" content="Linear Regression in Machine Learning: From Fundamentals to Python Implementation">
+<meta property="og:description" content="Learn Linear Regression step by step, with maths, charts and runnable Python code.">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f5fbf'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='Georgia'%3Eŷ%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["$$","$$"]]}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script defer src="js/script.js"></script>
+</head>
+<body id="home">
+<a class="skip" href="#article">Skip to article</a>
+<header class="nav"><div class="nav-in">
+  <a class="logo" href="#home">ML<span>Notes</span></a>
+  <button class="toggle" id="menu-toggle" aria-expanded="false" aria-controls="menu">Menu</button>
+  <nav aria-label="Main"><ul class="menu" id="menu">
+    <li><a href="#home">Home</a></li><li><a href="#contents">Articles</a></li><li><a href="#about">About</a></li><li><a href="#search" data-focus-search>Search</a></li>
+  </ul></nav>
+  <div class="searchbox" role="search"><label class="sr" for="search" style="position:absolute;left:-999px">Search the article</label>
+    <input id="search" type="search" placeholder="Search the article" autocomplete="off"><ul id="results" hidden></ul></div>
+</div></header>
+
+<main id="article">
+<div class="hero">
+  <p class="meta"><b>Machine Learning</b> &nbsp;|&nbsp; About 25 minutes to read</p>
+  <h1>Linear Regression in Machine Learning: From Fundamentals to Python Implementation</h1>
+  <p class="lead">How can a computer predict a number, such as an exam mark, from something it already knows, such as hours studied? Linear Regression is the simplest and most useful answer. This guide builds it up from first principles, with the maths, charts, and code to run it yourself.</p>
+  <nav class="toc" id="contents" aria-label="Table of contents"><h2>Contents</h2><ol>
+    <li><a href="#s1">Introduction to Machine Learning</a></li><li><a href="#s2">What is Linear Regression?</a></li>
+    <li><a href="#s3">Mathematical foundation</a></li><li><a href="#s4">The best-fit line</a></li>
+    <li><a href="#s5">How Linear Regression learns</a></li><li><a href="#s6">Cost function and MSE</a></li>
+    <li><a href="#s7">Simple vs multiple regression</a></li><li><a href="#s8">Complete Python implementation</a></li>
+    <li><a href="#s9">Evaluation metrics</a></li><li><a href="#s10">Advantages and limitations</a></li>
+    <li><a href="#s11">Real-world applications</a></li><li><a href="#s12">Common beginner mistakes</a></li>
+    <li><a href="#s13">Conclusion and next steps</a></li></ol></nav>
+</div>
+
+<article>
+<section id="s1"><h2>1. Introduction to Machine Learning</h2>
+<p><strong>Machine Learning (ML)</strong> is a way of building programs that learn patterns from data instead of following rules written by hand. A spam filter, for example, is not given a list of spam words; it learns from thousands of emails already marked as spam or not.</p>
+<h3>Supervised learning</h3>
+<p>In <strong>supervised learning</strong>, each training example comes with the correct answer, called a label. The model studies many (input, answer) pairs and learns a rule that maps inputs to answers, so it can answer for new inputs.</p>
+<h3>Regression vs classification</h3>
+<p><strong>Regression</strong> predicts a continuous number (a price, a temperature, a mark). <strong>Classification</strong> predicts a category (spam or not spam, cat or dog).</p>
+<div class="table-wrap"><table><caption>Regression and classification compared.</caption><tr><th>Task</th><th>Output</th><th>Example</th></tr>
+<tr><td>Regression</td><td>A number</td><td>Predict a house price</td></tr><tr><td>Classification</td><td>A category</td><td>Decide whether an email is spam</td></tr></table></div>
+<p>Linear Regression is the usual starting point because it is simple, fast, and easy to interpret, and it introduces ideas (parameters, error, training, evaluation) that every other model reuses.</p></section>
+
+<section id="s2"><h2>2. What is Linear Regression?</h2>
+<p><strong>Linear Regression</strong> models the relationship between inputs and a numeric output as a straight line (or, with many inputs, a flat surface called a hyperplane).</p>
+<ul><li><strong>Independent variable / feature</strong> (x): the input we know, such as study hours.</li>
+<li><strong>Dependent variable / target</strong> (y): the output we want to predict, such as exam marks.</li></ul>
+<div class="callout warn"><strong>Example data only</strong><p>All data in this article is made up for teaching. It is not from a real study and shows no real-world finding.</p></div>
+<div class="table-wrap"><table><caption>First six rows of the example dataset (20 rows in total).</caption>
+<tr><th>Study hours per day</th><th>Exam marks (out of 100)</th></tr><tr><td>1.0</td><td>35</td></tr><tr><td>1.5</td><td>41</td></tr><tr><td>2.0</td><td>40</td></tr><tr><td>2.5</td><td>48</td></tr><tr><td>3.0</td><td>47</td></tr><tr><td>3.5</td><td>55</td></tr></table></div></section>
+
+<section id="s3"><h2>3. Mathematical foundation</h2>
+<p>Simple Linear Regression uses one feature and the equation of a line:</p>
+$$\hat{y} = b_0 + b_1 x$$
+<p>The model predicts the output by starting at a base value and adding a fixed amount per unit of x.</p>
+<ul><li>\(\hat{y}\) (y-hat): the predicted output.</li><li>\(b_0\): the <strong>intercept</strong>, the prediction when \(x=0\).</li>
+<li>\(b_1\): the <strong>slope</strong> or coefficient, the change in prediction for a one-unit increase in x.</li><li>\(x\): the input feature.</li></ul>
+<h3>Meaning with an example</h3>
+<p>Suppose the model learns \(b_0 = 32.77\) and \(b_1 = 5.40\) (these are the values from Section 8, on example data). Then:</p>
+$$\hat{y} = 32.77 + 5.40 \times 6 \approx 65.18$$
+<p>In plain words: with no study the model predicts about 32.77 marks, and each extra hour adds about 5.40 marks. For 6 hours it predicts about 65.18. Be careful: the intercept is only meaningful if \(x=0\) lies inside the range of your data. Here the data starts at 1 hour, so 32.77 is an extrapolation.</p></section>
+
+<section id="s4"><h2>4. Understanding the best-fit line</h2>
+<ul><li><strong>Regression line</strong>: the straight line the model draws through the data.</li>
+<li><strong>Actual value</strong> (\(y\)): the observed target in the data.</li>
+<li><strong>Predicted value</strong> (\(\hat{y}\)): the value on the line for that x.</li>
+<li><strong>Residual</strong>: \(y - \hat{y}\), the vertical gap between actual and predicted.</li></ul>
+<figure><img src="assets/charts/residuals.png" width="1050" height="675" loading="lazy" alt="Scatter plot of study hours against exam marks with an upward sloping regression line and short red vertical lines marking the residuals."><figcaption>Figure 1. Fit on all 20 example points. Red segments are residuals. Generated by python/linear_regression_demo.py.</figcaption></figure>
+<p>Many lines could be drawn through the points. The model picks the one that makes the residuals, taken together, as small as possible. The next two sections explain how.</p></section>
+
+<section id="s5"><h2>5. How Linear Regression learns</h2>
+<ol><li><strong>Collect and understand the data.</strong> Check sizes, ranges, and missing values.</li>
+<li><strong>Select features and target.</strong> Hours is the feature; marks is the target.</li>
+<li><strong>Split into training and testing sets.</strong> Here 75% to train, 25% to test.</li>
+<li><strong>Initialise and train.</strong> The model finds \(b_0\) and \(b_1\) from training data.</li>
+<li><strong>Generate predictions</strong> for the test rows.</li>
+<li><strong>Calculate errors</strong> between predictions and actual test values.</li>
+<li><strong>Evaluate on unseen test data</strong> to estimate performance on new data.</li>
+<li><strong>Interpret the results</strong> and check them against common sense.</li></ol>
+<h3>Why keep train and test separate?</h3>
+<p>A model can memorise its training data. Scoring it on the same data hides this. Test data the model never saw gives an honest estimate.</p>
+<h3>Data leakage</h3>
+<p><strong>Data leakage</strong> happens when information from the test set (or from the future) influences training. Examples: scaling or filling missing values using the whole dataset before splitting, or including a feature that is calculated from the target. To avoid it, split first, fit any preprocessing on training data only, and ask of every feature: <em>would I really have this at prediction time?</em></p></section>
+
+<section id="s6"><h2>6. Cost function and Mean Squared Error</h2>
+<p>Intuitively, a good line has small errors. We need one number that measures how wrong the line is. That number is the <strong>cost</strong>. The most common choice is the <strong>Mean Squared Error</strong>:</p>
+$$\mathrm{MSE} = \frac{1}{n}\sum_{i=1}^{n}\left(y_i - \hat{y}_i\right)^2$$
+<p>\(n\) is the number of examples, \(y_i\) the actual value, \(\hat{y}_i\) the prediction, and \(\Sigma\) means "add up over all examples".</p>
+<ul><li><strong>Why square?</strong> Positive and negative errors would otherwise cancel. Squaring also penalises large errors more heavily and makes the maths smooth.</li>
+<li><strong>Why average?</strong> So the number does not grow just because there is more data.</li>
+<li><strong>Why lower is better:</strong> when two models are compared on the <em>same</em> evaluation data, lower MSE means smaller average squared error.</li></ul>
+<p>Tiny example: actual marks 60 and 70, predictions 63 and 67. Errors are −3 and +3, so MSE = (9 + 9) / 2 = 9.</p>
+<p>Training chooses \(b_0, b_1\) that minimise this squared-error quantity on the training data (the "ordinary least squares" method). scikit-learn solves this directly, with no manual loop.</p></section>
+
+<section id="s7"><h2>7. Simple vs multiple linear regression</h2>
+<p><strong>Simple:</strong> one feature, for example marks from study hours. <strong>Multiple:</strong> two or more features, for example marks from study hours, hours of sleep, and attendance.</p>
+$$\hat{y} = b_0 + b_1 x_1 + b_2 x_2 + \dots + b_p x_p$$
+<p>Each coefficient \(b_j\) says how much the prediction changes when feature \(x_j\) rises by one unit <em>while the other features stay fixed</em>. For example, a house-price model might use area, bedrooms, and age of the building.</p></section>
+
+<section id="s8"><h2>8. Complete Python implementation</h2>
+<p>Install dependencies with <code>pip install pandas numpy matplotlib scikit-learn</code>. The full script is <code>python/linear_regression_demo.py</code>; the core is below.</p>
+<pre tabindex="0"><code>import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.model_selection import train_test_split
+
+# 1. Illustrative dataset (made up for teaching)
+data = pd.DataFrame({
+    "hours": [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5],
+    "marks": [35, 41, 40, 48, 47, 55, 52, 60, 58, 64, 66, 65, 72, 71, 78, 76, 83, 80, 88, 86],
+})
+# 2. Inspect
+print(data.head()); print(data.describe())
+
+# 3. Features (2-D table) and target (1-D column)
+X = data[["hours"]]
+y = data["marks"]
+
+# 4. Split BEFORE fitting
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+# 5-6. Create and train on training data only
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+# 7. Predict unseen test values
+y_pred = model.predict(X_test)
+
+# 8. Evaluate
+mse = mean_squared_error(y_test, y_pred)
+rmse = np.sqrt(mse)
+r2 = r2_score(y_test, y_pred)
+
+# 9. Learned parameters
+print("Intercept:", model.intercept_, "Coefficient:", model.coef_[0])
+print("MSE:", mse, "RMSE:", rmse, "R2:", r2)</code></pre>
+<p>Notes: <code>X</code> uses double brackets because scikit-learn expects a table of features; <code>random_state</code> makes the split repeatable; <code>fit</code> sees only training data.</p>
+<h3>Output from running the script</h3>
+<div class="table-wrap"><table><caption>Results calculated by the script (15 training rows, 5 test rows). They apply only to this example data.</caption>
+<tr><th>Quantity</th><th>Value</th></tr><tr><td>Intercept (b₀)</td><td>32.766</td></tr><tr><td>Coefficient (b₁)</td><td>5.402</td></tr><tr><td>MSE</td><td>7.429</td></tr><tr><td>RMSE</td><td>2.726 marks</td></tr><tr><td>R²</td><td>0.977</td></tr></table></div>
+<figure><img src="assets/charts/train_test_fit.png" width="1050" height="675" loading="lazy" alt="Scatter plot with blue training points, red square test points and a black fitted line rising from left to right."><figcaption>Figure 2. Line fitted on training data only; test points were not used to fit it.</figcaption></figure>
+<p>With only five test rows, these scores are a rough guide. A different split would give different numbers.</p></section>
+
+<section id="s9"><h2>9. Evaluation metrics</h2>
+<h3>MSE</h3>$$\mathrm{MSE}=\frac{1}{n}\sum(y_i-\hat{y}_i)^2$$
+<p>Average squared error. Limitation: its units are squared (marks²) and outliers dominate it.</p>
+<h3>RMSE</h3>$$\mathrm{RMSE}=\sqrt{\mathrm{MSE}}$$
+<p>Typical error size in the target's own units. An RMSE of 2.7 here means predictions are typically a few marks off.</p>
+<h3>R² score</h3>$$R^2 = 1-\frac{\sum(y_i-\hat{y}_i)^2}{\sum(y_i-\bar{y})^2}$$
+<p>Compares the model to a baseline that always predicts the mean \(\bar{y}\). 1 is perfect, 0 matches the baseline, and it can be negative on test data when the model is worse than the baseline. Limitation: a high R² does not prove the model is correct or useful, and adding features never lowers R² on training data.</p>
+<div class="callout"><strong>Do not rely on one metric</strong><p>Look at several metrics, plot residuals, and consider the cost of errors in your actual problem.</p></div></section>
+
+<section id="s10"><h2>10. Advantages and limitations</h2>
+<h3>Advantages</h3><ul><li>Easy to understand and explain.</li><li>Fast to train on many ordinary datasets.</li><li>Coefficients are interpretable.</li><li>A strong baseline to beat.</li></ul>
+<h3>Limitations</h3><ul><li>Assumes the model is linear in its parameters and features.</li><li>Sensitive to outliers.</li><li>Multicollinearity (highly correlated features) makes coefficients unstable.</li><li>Underfits curved relationships.</li><li>Can perform poorly when assumptions such as independent, roughly constant-variance errors are violated.</li></ul></section>
+
+<section id="s11"><h2>11. Real-world applications</h2>
+<ul><li><strong>House-price estimation</strong> from area, location, and age.</li><li><strong>Sales forecasting</strong> from advertising spend or season.</li><li><strong>Demand estimation</strong> from price and promotions.</li><li><strong>Predicting marks from study hours</strong> (our teaching example).</li><li><strong>Understanding business relationships</strong>, such as how cost changes with volume.</li></ul>
+<p>How well it works in practice depends on data quality, whether its assumptions hold, and honest evaluation on unseen data.</p></section>
+
+<section id="s12"><h2>12. Common beginner mistakes</h2>
+<ol><li><strong>Confusing regression with classification.</strong> Predicting a category needs a classifier.</li>
+<li><strong>Training and testing on the same data.</strong> It hides overfitting.</li>
+<li><strong>Ignoring data leakage.</strong> Split first, then preprocess.</li>
+<li><strong>Reading correlation as causation.</strong> A coefficient describes association in the data, not proof that changing x causes y to change.</li>
+<li><strong>Using only one metric.</strong></li>
+<li><strong>Plotting a line with unordered x-values.</strong> Connecting predictions for unsorted x draws a zig-zag; sort x or use an ordered grid, as the script does.</li>
+<li><strong>Treating illustrative examples as real evidence.</strong></li></ol></section>
+
+<section id="s13"><h2>13. Conclusion and next steps</h2>
+<p>Linear Regression fits a line (or hyperplane) \(\hat{y}=b_0+b_1x\) by minimising squared error, and you judge it on unseen data with MSE, RMSE, and R², while watching for leakage, outliers, and misleading conclusions.</p>
+<p>Suggested learning path:</p>
+<ol><li>Simple Linear Regression (this article).</li><li>Multiple Linear Regression.</li><li>Residual analysis.</li><li>Regularisation: Ridge and Lasso.</li><li>Other regression models, such as decision trees and random forests.</li></ol>
+<div class="callout"><strong>Final takeaway</strong><p>A simple model, honestly evaluated, teaches more than a complex model you cannot explain.</p></div></section>
+</article>
+</main>
+
+<footer id="about"><div class="foot-in">
+<h2 style="font-size:1.1rem;margin:0 0 .4rem;border:0;padding:0">About the author</h2>
+<p>Written by <strong>YOUR NAME</strong>, B.Sc. Data Science student. Replace this line with your own short bio.</p>
+<p><a href="https://github.com/YOUR-USERNAME">GitHub profile</a> (replace the link) &nbsp;|&nbsp; <a href="https://github.com/YOUR-USERNAME/linear-regression-blog">Blog repository</a> (replace the link)</p>
+<p>&copy; 2026 YOUR NAME. All rights reserved. Example data in this article is illustrative.</p>
+</div></footer>
+<a class="top" id="top" href="#home">Back to top</a>
+</body>
+</html>

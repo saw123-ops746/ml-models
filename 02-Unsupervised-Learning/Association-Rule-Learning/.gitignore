@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.pytest_cache/
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# Generated intermediate results (the PNGs in assets/images and assets/data ARE committed)
+results/
+# Dataset: commit it only if you want to (CC BY 4.0 permits redistribution, ~23 MB).
+# Remove the next two lines to include it in the repository.
+data/*.xlsx
+data/*.csv
+data/*.zip

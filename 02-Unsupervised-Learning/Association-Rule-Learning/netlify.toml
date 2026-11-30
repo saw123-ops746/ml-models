@@ -1,0 +1,3 @@
+# Static site: no build step. index.html lives in the repository root.
+[build]
+  publish = "."
